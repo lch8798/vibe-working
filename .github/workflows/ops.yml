@@ -1,0 +1,51 @@
+# Production actions from ops/actions.yaml: only listed actions, only from main, only by the people the grade allows.
+# Production secrets live only in the `production` environment, which opens only for main (tools/kit/github/apply.sh).
+# This file is red, and the bot's token cannot change workflow files (it has no `workflow` scope).
+#   gh workflow run ops.yml --ref main -f action=status
+name: ops
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: An id from ops/actions.yaml
+        required: true
+        type: string
+      args:
+        description: Arguments for the action
+        required: false
+        type: string
+        default: ""
+permissions:
+  contents: read
+  deployments: read
+concurrency:
+  group: ops
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --prefix tools/kit --ignore-scripts --omit=dev --no-audit --no-fund
+      - name: Who may run what
+        id: check
+        env:
+          ACTION: ${{ inputs.action }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING: ${{ github.triggering_actor }}
+        run: node tools/kit/ops-check.mjs
+      - name: Run
+        env:
+          SCRIPT: ${{ steps.check.outputs.script }}
+          ARGS: ${{ inputs.args }}
+          HEALTH_URL: ${{ vars.HEALTH_URL }}
+          SMOKE_PATHS: ${{ vars.SMOKE_PATHS }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: bash "$SCRIPT"

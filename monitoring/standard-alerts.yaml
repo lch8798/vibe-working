@@ -1,0 +1,30 @@
+# The alerts every service starts with. Turn them into your monitoring tool's format (an uptime checker,
+# your host's alerts, Sentry, Grafana or CloudWatch rules) when the app has users. docs/operations.md explains each.
+# Each alert links a runbook: what it means, what to look at first, what to do.
+- name: down
+  what: The health endpoint (GET /api/health) does not answer 200
+  for: 2 checks in a row, 1 minute apart
+  severity: page
+  runbook: docs/runbooks/service.md#down
+- name: error-rate
+  what: Share of 5xx responses
+  threshold: "> 2% over 5 minutes"
+  for: 2 periods in a row
+  severity: page
+  runbook: docs/runbooks/service.md#error-rate
+- name: p95-latency
+  what: 95th percentile response time
+  threshold: "> 1500 ms over 5 minutes"
+  for: 3 periods in a row
+  severity: warn
+  runbook: docs/runbooks/service.md#latency
+- name: key-flow
+  what: A scripted check of the most important flow (sign up, pay) fails
+  for: 2 runs in a row
+  severity: page
+  runbook: docs/runbooks/service.md#key-flow
+- name: spend
+  what: Spend on outside services (AI calls, email, payments fees) per hour
+  threshold: "> twice the average of the same hour over the last 4 weeks"
+  severity: warn
+  runbook: docs/runbooks/service.md#spend

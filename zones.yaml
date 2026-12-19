@@ -1,0 +1,89 @@
+# zones.yaml: which files an AI agent may change on its own, and which need a person.
+# Read by the guard hook (on your machine), the gate workflow (on every PR), the CODEOWNERS generator,
+# the AI reviewer and the docs. This file is red itself.
+#
+#   red     Money, stored data, permissions, production, supply chain, and the safety kit itself.
+#           A builder (KIT_ROLE=builder) is stopped; the owner is asked first. A PR that touches red
+#           cannot merge without an approval from the owner listed below (CODEOWNERS).
+#   yellow  Allowed, but the AI reviewer in the gate must read the change before it merges.
+#   green   Easy to undo. Passing the automated checks is enough.
+#
+# Order: red, then yellow, then green, then `default`. A change takes the darkest color among its files.
+# The gate judges a PR with the zones.yaml on main, never with the copy the PR changes.
+# A glob that still holds a <placeholder> matches nothing. Fill them in once your app has folders
+# (the /kickoff skill does it with you), then regenerate CODEOWNERS: node tools/kit/zones.mjs codeowners --write
+version: 2
+default: yellow
+
+owners:            # GitHub logins with @. Solo: your own login everywhere. Never the agent's bot account.
+  billing: ["@<owner>"]
+  data: ["@<owner>"]
+  platform: ["@<owner>"]
+
+red:
+  - paths: ["db/**", "**/migrations/**", "prisma/schema.prisma", "drizzle/**", "supabase/migrations/**",
+            "<schema files, e.g. src/db/schema.ts>"]
+    owner: data
+    why: Changing the shape of stored data takes staged migrations and data moves to undo.
+    instead: Additive changes can come from your migration generator. Dropping or renaming goes through /request.
+
+  - paths: ["contracts/**", "product/data.yaml"]
+    owner: data
+    why: Contract values that stored data depends on (money units, id formats, event shapes, prices).
+    instead: Check whether a filter, sort or display change does the job first. Otherwise /request.
+
+  - paths: ["<payments folder>/**", "<auth folder>/**", "<permissions table file>"]
+    owner: billing
+    why: Money and permissions.
+
+  - paths: ["openspec/specs/policies/billing/**", "openspec/specs/policies/auth/**"]
+    owner: billing
+    why: The written rules for money and permissions. Code keeps passing its tests when only the sentence
+         changes, so the owner reads the sentence itself.
+    instead: Propose the change under openspec/changes/<change-id>/ (green). The owner approves the PR that archives it.
+
+  - paths: ["<clients that write to outside accounts, e.g. src/integrations>/**"]
+    owner: platform
+    why: Writes to connected outside accounts (payments, email, ads, social posts).
+
+  - paths: ["infra/**", "deploy/**", "vercel.json", "netlify.toml", "fly.toml", "render.yaml", "railway.json",
+            "railway.toml", "wrangler.toml", "wrangler.json", "wrangler.jsonc", "Dockerfile", "**/Dockerfile",
+            "docker-compose*.yml", "compose*.yaml", "ops/actions.yaml", "ops/run/**"]
+    owner: platform
+    why: Production deploys and infrastructure.
+
+  - paths: ["**/package.json", "**/pnpm-lock.yaml", "**/package-lock.json", "**/yarn.lock", "**/bun.lock", "**/bun.lockb",
+            "**/pyproject.toml", "**/uv.lock", "**/requirements*.txt", "**/poetry.lock", "**/go.mod", "**/go.sum",
+            "**/Cargo.toml", "**/Cargo.lock", "**/Gemfile", "**/Gemfile.lock", ".npmrc", ".pnpmfile.cjs", "pnpm-workspace.yaml"]
+    owner: platform
+    why: New dependencies are supply chain.
+    instead: Regenerate lockfiles with the install command instead of editing them. Explain a new package in the PR.
+
+  - paths: [".github/**", "**/.claude/**", "**/.agents/**", "**/.mcp.json", "**/CLAUDE.local.md", ".worktreeinclude",
+            ".husky/**", ".githooks/**", "**/.gitattributes", ".gitleaks.toml", ".gitleaksignore",
+            "zones.yaml", "tools/kit/**", "openspec/config.yaml", "mise.toml", ".node-version", ".nvmrc", ".tool-versions",
+            "<check settings, e.g. eslint.config.*, biome.json, tsconfig*.json, vitest.config.*, playwright.config.*>"]
+    owner: platform
+    why: The gate, the agent's permissions, hooks and skills (in any folder, where Claude Code also loads them), the
+         toolchain, how git shows changes to the checks, the secret scanner's settings, and the check settings themselves.
+    instead: When a check fails, fix the code. Never loosen the check.
+
+  - when_diff_matches: ["(?i)\\b(drop|rename|truncate)\\s+(table|column|schema)\\b", "(?i)\\balter\\s+table\\b[^;]*\\bdrop\\b"]
+    owner: data
+    why: SQL that deletes or renames stored data. Test files are left out (they create and drop their own tables).
+         GitHub enforces the owner's approval on red paths only, so with a bot account the gate stops this content
+         outside red paths. Put it in a migration, or add its path to a red rule.
+
+yellow:
+  - paths: ["AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md", "docs/agents/**"]
+    why: Instructions to agents. The AI reviewer looks for weakened checks and widened permissions.
+  - paths: ["openspec/specs/policies/**"]
+    why: Business rules. The AI reviewer checks that the code and tests changed with the sentence.
+  - paths: ["ops/knobs/**"]
+    why: Runtime values with ranges. The AI reviewer checks the ranges.
+
+green:
+  - paths: ["docs/**", "product/**", "openspec/specs/flows/**", "openspec/changes/**", "tests/flows/**",
+            "examples/**", "README.md", "README.*.md",
+            "<UI components, e.g. src/components>/**", "<copy and strings, e.g. src/messages>/**"]
+    why: Easy to undo. Passing the automated checks is enough.

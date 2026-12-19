@@ -1,0 +1,19 @@
+# Keeps the pinned actions and the kit's packages current. Each update is a pull request through the gate.
+# Dependabot's pull requests read secrets from Settings > Secrets and variables > Dependabot:
+# add the AI review secret there too, or the gate's review cannot run on them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /tools/kit
+    schedule:
+      interval: monthly
+    groups:
+      kit:
+        patterns: ["*"]

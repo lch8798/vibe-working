@@ -1,0 +1,21 @@
+name: Bug
+description: Something does not work as the docs say
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead. Leave out tokens and private data.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      placeholder: "1. ...\n2. ..."
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "claude --version, node --version, git --version, OS"

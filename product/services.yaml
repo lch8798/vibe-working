@@ -1,0 +1,17 @@
+# Outside services: what each does, its test mode, the NAME of its production secret (never the value),
+# what it costs, and what the product does when it is down.
+#
+# services:
+#   - name: payments
+#     does: Card payments
+#     provider: <payment provider>
+#     test_mode: { available: true, key_name: PAYMENTS_TEST_KEY }
+#     prod_key_at: "Production environment secret on the host: PAYMENTS_KEY"   # a person sets it; no machine keeps it
+#     price: "<fee per payment>"
+#     monthly_cap: "<cap, and the alert level>"
+#     on_outage: Turn the top-up screen off with its switch and show a notice
+#     agent_read: none             # a read-only connection for agents, if there is one
+# monthly_cost:                    # rough: the first month, and at 1,000 users
+#   - { item: hosting, first_month: "<amount>", at_1000_users: "<amount>" }
+services: []
+monthly_cost: []

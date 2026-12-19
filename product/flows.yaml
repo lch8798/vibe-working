@@ -1,0 +1,20 @@
+# The list of user flows (a thin index). A flow's behavior is in openspec/specs/flows/<id>/spec.md,
+# its tests in tests/flows/<id>.spec.*. One flow = one OpenSpec change = one workspace = one pull request.
+# tools/kit/trace.mjs checks that every step names a screen and states from product/screens.yaml,
+# and that every policy exists. Keep ids short and never rename them.
+#
+# flows:
+#   - id: topup
+#     title: Buy credits
+#     intent: A customer buys credits with a card
+#     scope: Buying only. Refunds are the refund flow
+#     depends_on: [signup]
+#     status: planned              # planned | in-progress | done
+#     change: add-topup-flow       # the OpenSpec change in progress = the workspace name
+#     steps:
+#       - screen: SCR-TOPUP
+#         states: [default, loading, failed]
+#       - screen: SCR-TOPUP-DONE
+#         states: [processing, done]
+#     policies: [POL-CREDIT-001]
+flows: []

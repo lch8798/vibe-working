@@ -1,0 +1,33 @@
+# Every action that touches production. The /ops skill and .github/workflows/ops.yml read this file (red zone).
+#   grade: read      looks only                         owner or bot
+#          safe      a reversible write, leaves a record owner or bot
+#          risky     hard to undo                        owner only
+#          forbidden no path at all
+# With managed hosting, production deploys come from merging to main (the host's Git integration),
+# so "deploy" is not an action here. `run` is the script ops.yml runs on main, in the production environment.
+- id: status
+  grade: read
+  run: ops/run/status.sh
+  does: Shows the deployment of main's latest commit and the commit the health endpoint reports.
+
+- id: smoke
+  grade: read
+  run: ops/run/smoke.sh
+  does: Requests the main pages of production (repository variable SMOKE_PATHS) and expects them to answer.
+
+- id: rollback
+  grade: safe
+  does: Puts the previous production deployment back.
+  how: Your host's dashboard (instant rollback), or a revert pull request. See docs/operations.md. Add ops/run/rollback.sh for your host to run it from here.
+  undo: Promote the newer deployment again.
+  note: Rolls code back only. The database only moves forward.
+
+- id: rotate-secret
+  grade: risky
+  how: The owner sets the new value with `gh secret set <NAME> --env production` and in the host's dashboard.
+
+- id: delete-stateful-resource
+  grade: forbidden    # databases, buckets, backups, keys, turning delete protection off
+
+- id: read-secret-values
+  grade: forbidden

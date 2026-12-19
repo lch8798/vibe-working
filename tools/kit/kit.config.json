@@ -1,0 +1,21 @@
+{
+  "//": "Read by verify.mjs (the Stop hook and the gate), ops-check.mjs (ops.yml) and the gate. Red zone: the gate always uses main's copy, and changes need the owner's approval.",
+  "owner": "<owner>",
+  "bot": "",
+  "aiReview": "required",
+  "verify": {
+    "//": "false means this project has no such step yet (reported as off). An unfilled \"<placeholder>\" fails. testsRan is a regex: its first group is the number of tests that ran, or, without a group, it matches once per test that passed. /kickoff fills these in once the app exists.",
+    "install": false,
+    "typecheck": false,
+    "testsForChanged": false,
+    "testsAll": false,
+    "testsRan": false,
+    "lint": false,
+    "lintAll": false,
+    "extra": [
+      "node \"$KIT_DIR/openspec.mjs\" validate --all --strict --no-interactive",
+      "node \"$KIT_DIR/trace.mjs\"",
+      "node \"$KIT_DIR/zones.mjs\" codeowners --check .github/CODEOWNERS"
+    ]
+  }
+}

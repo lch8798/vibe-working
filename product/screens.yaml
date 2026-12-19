@@ -1,0 +1,15 @@
+# Screens and their states. Every route of the app belongs here. Flow steps (product/flows.yaml) point at these ids.
+# Each state says how to show it: a seed name, or a fake response.
+#
+# - id: SCR-TOPUP
+#   title: Buy credits
+#   route: /settings/credits?topup=1
+#   states:
+#     - { name: default, seed: credits-basic }
+#     - { name: loading, mock: { "GET /api/credits": { delay: forever } } }
+#     - { name: failed, mock: { "POST /api/topup": { status: 402 } } }
+#     - { name: no permission, seed: viewer-only }
+#   viewports: [desktop, mobile]
+#   marks:                        # numbered marks on the screen -> the rule they show
+#     1: { testid: topup-amount, policy: POL-CREDIT-001 }
+[]

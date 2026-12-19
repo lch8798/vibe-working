@@ -1,0 +1,22 @@
+# What the product stores, and the contract values stored data depends on. Red zone (zones.yaml):
+# a change here comes with a design.md in its OpenSpec change and a decision record in docs/adr/.
+#
+# entities:
+#   - name: credit_ledger
+#     what: Credit purchases and spending
+#     personal: none               # none | low | high (high never goes into logs or error reports)
+#     retention: 5y                # why: <a law or a business reason>
+#     delete: Removed in bulk once the retention period after account deletion has passed
+#     readers: [owner, billing-admin]
+# contracts:                       # values that break stored data if they change
+#   - name: money-unit
+#     value: "Whole units of the currency, no decimals"
+#     breaks_if_changed: Stored amounts and receipt totals stop adding up
+#   - name: id-format
+#     value: "UUIDv7"
+#     breaks_if_changed: Links already shared and the sort order break
+#   - name: timezone
+#     value: "Stored in UTC, shown in the customer's time zone"
+#     breaks_if_changed: Daily totals shift
+entities: []
+contracts: []

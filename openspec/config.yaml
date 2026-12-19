@@ -1,0 +1,38 @@
+schema: spec-driven
+skillsScope: project
+
+# Red zone (zones.yaml): this file shapes every spec the agents write.
+context: |
+  Write every artifact in the language of product/brief.md, the language the owner works in.
+  Keep the OpenSpec headings (## Purpose, ## Requirements, ### Requirement:, #### Scenario:, ## ADDED Requirements and
+  the other delta headings) and the keywords SHALL and MUST in English, because tools/kit/trace.mjs and OpenSpec read them.
+  The product's sources are in product/: brief.md (what and why), flows.yaml (flows, their steps and screens),
+  screens.yaml (screens and their states), data.yaml (stored data and contract values), services.yaml (outside services),
+  plus zones.yaml (what may change without a person). Artifacts point at these files and never copy them.
+  A flow's behavior lives in specs/flows/<flow id>/spec.md, business rules in specs/policies/<area>/spec.md.
+  One flow = one change = one workspace = one pull request.
+
+rules:
+  proposal:
+    - Under "## Impact", list the zone colors the change touches (node tools/kit/zones.mjs explain <file>) and the product/ files it changes.
+    - Say what is out of scope, using the brief's "Not in the first version" list.
+  specs:
+    - A business rule's requirement name is "POL-<AREA>-<three digits> <short title>" and never changes. To change it, use RENAMED.
+    - Copy requirement names from the source; never retype them. Archiving matches them character for character.
+    - The first sentence of a requirement holds SHALL or MUST. The reason and the screen it shows on go on the next line.
+    - Every screen state (loading, empty, failed, no permission) gets a scenario. Each scenario becomes one test in tests/flows/<flow id>.spec.* with the scenario's exact name.
+  design:
+    - Write design.md when product/data.yaml's contract values or product/services.yaml change, and add a decision record in docs/adr/.
+  tasks:
+    - Every task says how it is checked (the test or command that proves it).
+    - Code that enforces a rule carries a "policy: POL-..." comment, and the rule's tests carry its id in their names.
+    - End with "## Workflow follow-up": rebase on main, check every task is done, then `openspec archive <id> -y` and `openspec validate --all --strict`.
+
+operations:
+  apply:
+    guidance:
+      - Work inside a workspace (a worktree made by tools/kit/ws.mjs), never on main.
+      - Before saying a task is done, run node tools/kit/verify.mjs and quote what it printed.
+  archive:
+    guidance:
+      - Archive only after the change is rebased on main and every task is checked. The archive goes in the same pull request.

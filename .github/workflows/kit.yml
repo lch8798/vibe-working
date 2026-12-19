@@ -1,0 +1,30 @@
+# Tests the kit itself (the guard hook, zones, workspaces, verify, trace, ops checks, the disk cleaner, the skills it
+# ships) and its shell scripts, when they change. Your app's own checks run in the gate (gate.yml).
+name: kit
+on:
+  push:
+    branches: [main]
+    paths: [".claude/**", ".agents/**", "CLAUDE.md", ".gitignore", "tools/kit/**", "machine/**", "ops/run/**", "zones.yaml", "examples/**", ".github/workflows/kit.yml"]
+  pull_request:
+    paths: [".claude/**", ".agents/**", "CLAUDE.md", ".gitignore", "tools/kit/**", "machine/**", "ops/run/**", "zones.yaml", "examples/**", ".github/workflows/kit.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --prefix tools/kit --ignore-scripts --no-audit --no-fund
+      - name: Unit tests
+        run: node --test tools/kit/test/ machine/test/
+      - name: Shell scripts
+        run: |
+          command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
+          shellcheck ops/run/*.sh tools/kit/github/*.sh machine/mac/*.sh machine/linux/*.sh

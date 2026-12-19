@@ -1,0 +1,88 @@
+# How it works
+
+Agents are fast and confident, and sometimes wrong in ways that cost money: a dropped table, a leaked key, a test
+quietly skipped so the build passes. This kit puts guardrails in three places, each one assuming the one before it can fail.
+
+```mermaid
+flowchart TB
+  subgraph Machine["Your machine (best effort)"]
+    G["Guard hook<br/>.claude/hooks/guard.mjs"] --> W["Workspace<br/>tools/kit/ws.mjs"]
+    W --> V["Verify at every stop<br/>tools/kit/verify.mjs"]
+  end
+  subgraph GitHub["GitHub (enforced)"]
+    PR["Pull request"] --> Gate["Gate workflow<br/>main's kit judges the PR"]
+    Gate --> RS["Rulesets + CODEOWNERS<br/>red needs the owner"]
+  end
+  subgraph Prod["Production"]
+    Host["Host deploys main"] --> Ops["ops.yml<br/>listed actions only"]
+  end
+  V -->|/ship| PR
+  RS -->|a person merges| Host
+```
+
+## On your machine
+
+**The guard** (`.claude/hooks/guard.mjs`) runs before every shell command and file edit Claude makes, and before the
+shell commands that skills run while they load.
+
+| It sees | It does |
+| --- | --- |
+| Commands nobody should let an agent run: force pushes, pushes to main, merging or approving pull requests, production deploy CLIs, database resets, `curl ... \| sh`, reading `.env` or SSH keys, printing the whole environment | Denies them, for everyone, with what to do instead |
+| Commands that can lose work: `git reset --hard`, deleting folders git cannot bring back, adding a dependency, `sudo` | Asks the owner. Denies a builder |
+| An edit of a red-zone file (zones.yaml) | Asks the owner. Denies a builder, who hands it over with `/request` |
+| Anything it cannot parse, or an error of its own | Asks. Never passes silently |
+
+It is best effort: a determined person or a clever enough command can get past a hook. That is why the real locks are on GitHub.
+
+**Workspaces** (`tools/kit/ws.mjs`) are git worktrees with a label: one per change, next to your repository
+(`../<repo>.worktrees/<name>`). Creating one checks free disk space and the number of open workspaces, assigns a port
+and copies your local settings. Finishing one deletes rebuildable folders, moves unknown ignored files (maybe paid-for
+outputs) to `~/Outputs`, and archives unmerged commits before anything is removed. Claude Code's worktree tool calls it
+through the `WorktreeCreate` and `WorktreeRemove` hooks.
+
+**Verify** (`tools/kit/verify.mjs`) runs your project's typecheck, tests and lint, plus the kit's checks (specs, trace,
+CODEOWNERS). The `Stop` hook runs it whenever Claude finishes a turn with work that was not verified yet: uncommitted
+changes, or commits that are not on main. It sends Claude back to fix a failure once, and remembers the state that
+passed, so stopping again without changes costs nothing. A deleted file counts as a change (removing code can break what
+is left), and a test step that ran 0 tests fails: "it passed" is not the same as "it was checked".
+
+## On GitHub
+
+**The gate** (`.github/workflows/gate.yml`) is the one required check. It takes the kit and `zones.yaml` **from main**,
+never from the pull request, so a pull request cannot change how it is judged. In this order, it:
+
+1. fails a pull request into any branch but main (only main is protected, and a pass would stay on the commit if the
+   pull request were retargeted later),
+2. colors the change: the darkest zone among its files, plus content rules (SQL that drops data, read as text even
+   where `.gitattributes` hides a diff) and weakening (a deleted test file, `.skip(`, `eslint-disable`, `gitleaks:allow`),
+3. runs main's own checks, which read the project and never run it: specs, trace and CODEOWNERS,
+4. scans the new commits for secrets with gitleaks, using main's scanner settings and ignoring `gitleaks:allow` marks,
+5. only then runs the pull request's code: main's install command, then its typecheck, tests and lint,
+6. for yellow and red: runs an AI review with read-only tools, from main's instructions, with the pull request's own
+   agent instructions and every symbolic link removed so they cannot steer it or point it outside. It posts the
+   findings, and fails on any blocking finding.
+
+**Rulesets** (`tools/kit/github/apply.sh`): main only changes through pull requests that pass the gate; red files need
+the owner's approval (CODEOWNERS, generated from zones.yaml); merges are squash merges; force pushes and deletion are
+blocked. With a bot account, the agent cannot approve its own work, and its token cannot change workflows.
+
+## In production
+
+Your host deploys main through its Git integration (Vercel, Netlify, Render, Railway, Cloudflare). Agents never hold
+production credentials. Everything else that touches production is an entry in `ops/actions.yaml`, run by
+`.github/workflows/ops.yml` from main, in the `production` environment, by the people its grade allows.
+
+## The product, written down
+
+| Where | What |
+| --- | --- |
+| `product/brief.md` | What and why, success criteria, what is out of scope |
+| `product/flows.yaml`, `screens.yaml` | Flows, their steps, screens and screen states |
+| `product/data.yaml`, `services.yaml` | Stored data and its contract values (red), outside services |
+| `openspec/specs/` | Behavior: flows, and business rules named `POL-<AREA>-<NNN>` |
+| `openspec/changes/` | Changes in progress, one per flow and pull request |
+| `docs/adr/` | Decisions and why |
+
+`tools/kit/trace.mjs` keeps them pointing at each other: every rule has a test with its id, every flow scenario has a
+test of the same name, every `policy:` comment in code names a rule that exists, and every flow step names a screen
+state that exists. A developer who arrives later reads these files, not chat logs.

@@ -1,0 +1,46 @@
+# Dependencies and build output
+node_modules/
+.next/
+.nuxt/
+.turbo/
+.svelte-kit/
+.vite/
+.parcel-cache/
+dist/
+build/
+out/
+coverage/
+playwright-report/
+test-results/
+.venv/
+__pycache__/
+.pytest_cache/
+target/
+# Skills are source whatever they are called (a skill named build or dist is not build output).
+!.claude/skills/*/
+!.agents/skills/*/
+
+# Secrets: never commit these. The guard and the gate look for them too.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Local agent and machine state
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+.kit/
+.kit-workspace.json
+*.log
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,3 @@
+# Ignored files that tools/kit/ws.mjs copies into each new workspace, without reading them.
+# One path per line, relative to the repository root. Keep production secrets out of this list.
+# .env.local

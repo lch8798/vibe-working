@@ -1,0 +1,12 @@
+flows:
+  - id: topup
+    title: Buy credits
+    intent: A customer buys credits with a card
+    scope: Buying only. Refunds are the refund flow
+    status: done
+    steps:
+      - screen: SCR-TOPUP
+        states: [default, loading, failed]
+      - screen: SCR-TOPUP-DONE
+        states: [processing, done]
+    policies: [POL-CREDIT-001]

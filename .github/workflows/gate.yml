@@ -1,0 +1,180 @@
+# The gate: the one required status check for main. tools/kit/github/ruleset-gate.json requires the job "gate",
+# reported by the GitHub Actions app. Main's kit and zone map judge the pull request, never the PR's own copies.
+# This file is red, and the bot's token cannot change workflow files (it has no `workflow` scope).
+name: gate
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions: {}
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  OPENSPEC_TELEMETRY: "0"
+  OPENSPEC_NO_UPDATE_CHECK: "1"
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  CLAUDE_CODE_VERSION: "2.1.353"
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      color: ${{ steps.zones.outputs.color }}
+      ai_review: ${{ steps.kit.outputs.ai_review }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Rulesets protect main only. A pull request into another branch would be judged by that branch's kit, and the
+      # pass would stay on its commit if it were retargeted to main later, so the gate passes pull requests into main only.
+      - name: Pull requests go into the default branch
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$BASE_REF" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::This pull request goes into $BASE_REF. The gate passes pull requests into $DEFAULT_BRANCH only. Retarget it to $DEFAULT_BRANCH, then push a commit (or close and reopen it) so the gate runs again."
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      # Everything up to the secret scan is main's code reading the pull request. The pull request's own code runs only
+      # after that (install, typecheck, tests, lint), so nothing it does can change the checks that judge it.
+      - name: Take the kit from main
+        id: kit
+        run: |
+          mkdir -p "$RUNNER_TEMP/main"
+          git archive "$BASE_SHA" tools/kit zones.yaml | tar -x -C "$RUNNER_TEMP/main"
+          npm ci --prefix "$RUNNER_TEMP/main/tools/kit" --ignore-scripts --no-audit --no-fund
+          echo "KIT=$RUNNER_TEMP/main/tools/kit" >> "$GITHUB_ENV"
+          echo "ai_review=$(jq -r '.aiReview // "required"' "$RUNNER_TEMP/main/tools/kit/kit.config.json")" >> "$GITHUB_OUTPUT"
+      - name: Zone of this change (main's tool and map)
+        id: zones
+        run: node "$KIT/zones.mjs" color --zones "$RUNNER_TEMP/main/zones.yaml" --base "$BASE_SHA" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+      - name: Specs, trace and CODEOWNERS (main's "extra" checks; they read the project, never run it)
+        run: node "$KIT/verify.mjs" --all --extra-only --config "$KIT/kit.config.json"
+      - name: Secrets in the new commits (main's scanner settings; gitleaks:allow marks do not count)
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          if git cat-file -e "$BASE_SHA:.gitleaks.toml" 2>/dev/null; then
+            git show "$BASE_SHA:.gitleaks.toml" > "$RUNNER_TEMP/gitleaks/gitleaks.toml"
+          else
+            printf '[extend]\nuseDefault = true\n' > "$RUNNER_TEMP/gitleaks/gitleaks.toml"
+          fi
+          if git cat-file -e "$BASE_SHA:.gitleaksignore" 2>/dev/null; then
+            git show "$BASE_SHA:.gitleaksignore" > "$RUNNER_TEMP/gitleaks/.gitleaksignore"
+          fi
+          docker run --rm -v "$PWD:/repo:ro" -v "$RUNNER_TEMP/gitleaks:/kit:ro" \
+            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --no-banner --log-opts="$BASE_SHA..$HEAD_SHA" \
+            --config /kit/gitleaks.toml --gitleaks-ignore-path /kit --ignore-gitleaks-allow
+      - name: Toolchain (mise.toml)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - name: Install (main's command)
+        run: node "$KIT/verify.mjs" --install --config "$KIT/kit.config.json"
+      - name: Typecheck, tests and lint (main's commands, the pull request's code)
+        run: node "$KIT/verify.mjs" --all --no-extra --config "$KIT/kit.config.json"
+
+  review:
+    needs: check
+    if: needs.check.outputs.color != 'green'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # The root is main: settings, instructions and the review prompt all come from main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      # The pull request is a read-only subfolder.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Keep the PR's agent instructions out (they would load as instructions)
+        run: |
+          git -C pr diff --text --no-ext-diff --no-textconv "$BASE_SHA...$HEAD_SHA" > pr.diff
+          find pr -path pr/.git -prune -o -type l -print -exec rm -f {} +   # links could point anywhere on the runner
+          find pr \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) -type f -delete
+          find pr \( -name .claude -o -name .agents \) -type d -prune -exec rm -rf {} +
+      - name: AI review (read-only tools)
+        env:
+          AI_REVIEW: ${{ needs.check.outputs.ai_review }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ "$AI_REVIEW" = "off" ]; then
+            printf 'AI review is off ("aiReview": "off" in tools/kit/kit.config.json on main).\n\nBLOCKERS=0\n' > review.md
+            exit 0
+          fi
+          if [ -z "${ANTHROPIC_API_KEY}${CLAUDE_CODE_OAUTH_TOKEN}" ]; then
+            msg='AI review needs a repository secret: CLAUDE_CODE_OAUTH_TOKEN (made with: claude setup-token) or ANTHROPIC_API_KEY. Pull requests from forks get no secrets. To run without it, set "aiReview": "off" in tools/kit/kit.config.json.'
+            echo "::error::$msg"
+            printf '%s\n' "$msg" > review.md
+            exit 1
+          fi
+          npx -y "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" -p "$(cat tools/kit/review-prompt.md)" \
+            --restricted --tools "Read,Glob,Grep" --disallowedTools "mcp__*" \
+            --max-turns 30 --max-budget-usd 3 --no-session-persistence --output-format json > review.json
+          jq -r '.result // empty' review.json > review.md
+          n=$(grep -Eo '^BLOCKERS=[0-9]+$' review.md | tail -1 | cut -d= -f2 || true)
+          test -n "$n" || { echo "::error::Could not read the review result."; exit 1; }
+          test "$n" -eq 0 || { echo "::error::$n blocking findings. See the review comment on the pull request."; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review
+          path: review.md
+          if-no-files-found: ignore
+
+  comment:
+    # The only job that may write, and it never checks out the pull request's code.
+    needs: review
+    if: always() && needs.review.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: review
+      - name: Post the review
+        continue-on-error: true   # a pull request from a fork gets a read-only token
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: test -s review.md && gh pr comment "$PR" --repo "$REPO" --body-file review.md
+
+  gate:
+    # The required check. Red files also need the owner's approval, which CODEOWNERS enforces separately.
+    needs: [check, review]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          CHECK: ${{ needs.check.result }}
+          REVIEW: ${{ needs.review.result }}
+          COLOR: ${{ needs.check.outputs.color }}
+        run: |
+          echo "zone: $COLOR, checks: $CHECK, AI review: $REVIEW"
+          test "$CHECK" = success
+          case "$COLOR" in
+            green) ;;
+            yellow|red) test "$REVIEW" = success ;;
+            *) exit 1 ;;
+          esac

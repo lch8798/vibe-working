@@ -1,0 +1,18 @@
+{
+  "//": "Settings of machine/kit-clean.mjs. Copy to ~/.kit/disk.json (the setup scripts do). roots: the folders that hold your repositories. keep: never touched.",
+  "roots": ["~/code"],
+  "keep": ["~/Outputs"],
+  "minFreeGB": 50,
+  "defaultTtlDays": 7,
+  "cacheIdleDays": 3,
+  "volume": "~",
+  "depth": 5,
+  "docker": { "buildCacheKeepDays": 7, "pruneDanglingImages": true },
+  "caches": [
+    { "name": "Homebrew", "argv": ["brew", "cleanup"] },
+    { "name": "pnpm store", "argv": ["pnpm", "store", "prune"] },
+    { "name": "uv cache", "argv": ["uv", "cache", "prune"] }
+  ],
+  "notify": { "desktop": true, "ntfyEnvFile": "~/.kit/notify.env" },
+  "reviewWeekday": 1
+}

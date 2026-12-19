@@ -1,0 +1,12 @@
+[Unit]
+Description=The agent's tmux session "main", kept running
+
+[Service]
+Type=forking
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/tmux new-session -d -s main -c %h/code
+ExecStop=/usr/bin/tmux kill-session -t main
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

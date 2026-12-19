@@ -1,0 +1,27 @@
+{
+  "requiredMinimumVersion": "2.1.341",
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.config/gcloud/**)", "Read(~/.kube/**)", "Read(~/.docker/config.json)",
+      "Read(~/.config/gh/**)", "Read(~/.config/gh-owner/**)", "Read(~/.git-credentials)", "Read(~/.netrc)", "Read(~/.npmrc)",
+      "Read(~/.kit/notify.env)", "Edit(~/.claude/settings.json)", "Edit(~/.kit/**)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": ["gh *", "docker compose *"],
+    "credentials": { "preset": "standard" },
+    "network": {
+      "strictAllowlist": true,
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com", "raw.githubusercontent.com",
+        "registry.npmjs.org", "nodejs.org", "pypi.org", "files.pythonhosted.org"
+      ]
+    }
+  },
+  "env": { "KIT_ROLE": "builder" }
+}

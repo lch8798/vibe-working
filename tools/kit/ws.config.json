@@ -1,0 +1,17 @@
+{
+  "//": "Settings for tools/kit/ws.mjs. <repo> becomes the repository's folder name. install and db.create/db.drop are argument lists, e.g. [\"pnpm\", \"install\", \"--frozen-lockfile\", \"--prefer-offline\"] and {\"create\": [\"createdb\", \"{db}\"], \"drop\": [\"dropdb\", \"--if-exists\", \"{db}\"]}.",
+  "dir": "../<repo>.worktrees",
+  "base": "origin/main",
+  "branchPrefix": "ws/",
+  "ttlDays": 7,
+  "maxActive": 6,
+  "minFreeGB": 15,
+  "portBase": 3100,
+  "portStep": 10,
+  "installKit": true,
+  "install": false,
+  "db": false,
+  "rebuildable": ["node_modules", ".next", ".nuxt", ".turbo", ".svelte-kit", ".vite", "dist", "build", "coverage", "playwright-report", "test-results", ".venv", "target"],
+  "outputs": "~/Outputs/<repo>",
+  "archive": "~/.kit/archive/<repo>"
+}

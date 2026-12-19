@@ -1,0 +1,9 @@
+[Unit]
+Description=Disk cleaner (vibe-working)
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env node %h/.kit/kit-clean.mjs --apply

@@ -1,0 +1,19 @@
+{
+  "//": "Added to ~/.claude/settings.json by machine/mac/setup.sh. Keeps Claude's Read tool away from credentials. Bash commands in the sandbox already cannot read the common credential folders (sandbox.credentials.preset is \"standard\" by default).",
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.config/gh-owner/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.kit/notify.env)"
+    ]
+  },
+  "env": { "OPENSPEC_TELEMETRY": "0", "OPENSPEC_NO_UPDATE_CHECK": "1" }
+}

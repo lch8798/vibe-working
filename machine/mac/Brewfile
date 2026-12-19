@@ -1,0 +1,15 @@
+# brew bundle --file machine/mac/Brewfile
+# Check a name with `brew search` before the first install: cask names change now and then.
+brew "git"
+brew "gh"
+brew "mise"        # pins Node and other tools per project (mise.toml)
+brew "jq"
+brew "ripgrep"
+brew "tmux"
+brew "mosh"        # a terminal session that survives a phone's flaky network
+brew "gitleaks"    # finds secrets before they are committed
+brew "shellcheck"
+cask "tailscale-app"   # reach this Mac from your phone or another machine without opening ports
+# Only when you need containers (check Docker Desktop's license for your company size):
+# brew "colima"
+# brew "docker"

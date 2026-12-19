@@ -1,0 +1,17 @@
+- id: SCR-TOPUP
+  title: Buy credits
+  route: /settings/credits?topup=1
+  states:
+    - { name: default, seed: credits-basic }
+    - { name: loading, mock: { "GET /api/credits": { delay: forever } } }
+    - { name: failed, mock: { "POST /api/topup": { status: 402 } } }
+  viewports: [desktop, mobile]
+  marks:
+    1: { testid: topup-amount, policy: POL-CREDIT-001 }
+- id: SCR-TOPUP-DONE
+  title: Credits bought
+  route: /settings/credits?topup=done
+  states:
+    - { name: processing, mock: { "GET /api/topup/last": { body: { status: pending } } } }
+    - { name: done, seed: credits-after-topup }
+  viewports: [desktop, mobile]
