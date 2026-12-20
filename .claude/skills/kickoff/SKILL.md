@@ -38,17 +38,25 @@ computation, a specific language the person knows). Recommend one stack from doc
   UI components, copy). Remove a placeholder line whose area the app does not have. Then
   `node tools/kit/zones.mjs codeowners --write`.
 - Rewrite README.md for the product: what it is, who it is for, how to run it locally. Keep one line at the end:
-  "Built with the vibe-working kit: see docs/." The kit's manual stays in docs/.
+  "Built with the vibe-working kit: see docs/." The kit's manual stays in docs/. Delete README.ko.md (the kit's Korean
+  README), or rewrite it for the product as well if the person wants a Korean one.
 - Run `node tools/kit/verify.mjs --install` and `node tools/kit/verify.mjs --all`. Both must pass, with more than 0 tests.
 
 ## 5. First commit and protecting main
+- Decide on AI review before this commit. The gate reads "aiReview" from main, so once main is protected, the pull
+  request that turns it off is judged with AI review on, and without a secret it cannot pass. Ask whether the person
+  will add a secret for it: a token from `claude setup-token` (a Claude subscription) or an Anthropic API key. If not,
+  set `"aiReview": "off"` in tools/kit/kit.config.json now and say clearly that yellow changes then merge on checks
+  alone.
 - Commit: `git add -A && git commit -m "Start <product name> from vibe-working"`.
 - The person runs: `! git push -u origin main`
+- If AI review stays on, the person adds the secret in a terminal of their own, not with `!`: `claude setup-token`
+  prints the token, and it must not enter this conversation. Only the owner can add secrets, so with the owner's login:
+  `claude setup-token`, then `GH_CONFIG_DIR=~/.config/gh-owner gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo>`
+  and the same line with `--app dependabot` (or ANTHROPIC_API_KEY for an API key). Without it, every yellow or red pull
+  request fails the gate, by design.
 - The person runs, signed in with the owner's login (docs/github-setup.md shows how to keep two logins apart):
   `! GH_CONFIG_DIR=~/.config/gh-owner bash tools/kit/github/apply.sh <owner>/<repo> <bot login or --solo>`
-- The person adds the AI review secret: `! claude setup-token`, then `! gh secret set CLAUDE_CODE_OAUTH_TOKEN` (or
-  ANTHROPIC_API_KEY). Without it, every yellow or red pull request fails the gate, by design. To run without AI review,
-  set `"aiReview": "off"` in tools/kit/kit.config.json and say clearly that yellow changes then merge on checks alone.
 
 ## 6. Deploy
 Walk the person through docs/deploy.md for the host they pick (Vercel by default): import the repository in the host's

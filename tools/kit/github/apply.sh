@@ -32,6 +32,14 @@ gated=false
 if [ "$private" = "true" ] && [ "$plan" = "free" ] && [ "$(gh api "repos/$REPO" --jq .owner.type)" = "User" ]; then
   gated=true
 fi
+# The gate reads "aiReview" from main. With it on and no secret, yellow and red pull requests fail, and once main is
+# protected that includes the pull request that would turn it off (docs/github-setup.md, "AI review first").
+ai_review=$(jq -r '.aiReview // "required"' "$HERE/../kit.config.json")
+has_secret=false
+if gh api --paginate "repos/$REPO/actions/secrets" --jq '.secrets[].name' 2>/dev/null \
+  | grep -qx -e CLAUDE_CODE_OAUTH_TOKEN -e ANTHROPIC_API_KEY; then
+  has_secret=true
+fi
 
 echo "1. Merging: squash only, delete merged branches, auto-merge off"
 gh api -X PATCH "repos/$REPO" -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
@@ -69,6 +77,13 @@ if [ "$gated" = "true" ]; then
 WARN
 else
   echo "5. Rulesets for main"
+  if [ "$ai_review" != "off" ] && [ "$has_secret" != "true" ]; then
+    cat <<'NOTE'
+   Note: AI review is on and this repository has no CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY secret. From now on
+   yellow and red pull requests fail the gate until you add one, including the pull request that would turn AI review
+   off. See "AI review first" in docs/github-setup.md.
+NOTE
+  fi
   apply_ruleset() {
     local file="$1" name id
     name=$(jq -r .name "$file")
@@ -107,14 +122,23 @@ fi
 
 echo "7. Now"
 gh api "repos/$REPO/rulesets" --jq '.[] | "   ruleset \(.name): \(.enforcement)"' 2>/dev/null || true
+echo
+echo "Left for you:"
+if [ "$BOT" != "--solo" ]; then
+  echo "  - Bot mode: sign in to GitHub as the bot and accept the invitation to $REPO."
+fi
+if [ "$ai_review" = "off" ]; then
+  echo "  - AI review is off (\"aiReview\": \"off\" in tools/kit/kit.config.json): yellow changes merge on checks alone."
+elif [ "$has_secret" != "true" ]; then
+  cat <<NEXT
+  - AI review secret, in a terminal of your own (\`claude setup-token\` prints the token; only the owner adds secrets):
+      claude setup-token
+      GH_CONFIG_DIR=~/.config/gh-owner gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo $REPO
+      GH_CONFIG_DIR=~/.config/gh-owner gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo $REPO --app dependabot
+    With an API key, name it ANTHROPIC_API_KEY instead.
+NEXT
+fi
 cat <<NEXT
-
-Left for you:
-  - Bot mode: sign in to GitHub as the bot and accept the invitation to $REPO.
-  - AI review: gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo $REPO   (paste the value from \`claude setup-token\`)
-      or: gh secret set ANTHROPIC_API_KEY --repo $REPO
-    Add the same secret under Settings > Secrets and variables > Dependabot for Dependabot's pull requests.
-    Without it, set "aiReview": "off" in tools/kit/kit.config.json.
-  - Ops: gh variable set HEALTH_URL --repo $REPO --body https://<your domain>/api/health
+  - Ops: GH_CONFIG_DIR=~/.config/gh-owner gh variable set HEALTH_URL --repo $REPO --body https://<your domain>/api/health
   - Check it with a test pull request (docs/github-setup.md, "Check that it holds").
 NEXT

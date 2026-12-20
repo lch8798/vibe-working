@@ -10,4 +10,5 @@
 - Before a person types `/ship`, have the `reviewer` subagent read the diff (`git diff origin/main...HEAD`) and fix its
   blocking findings.
 - Commands the guard reserves for people (pushing main, `gh secret set`, `apply.sh`, `gh auth login`): give the person the
-  exact line to type with a leading `!` in this session.
+  exact line to type with a leading `!` in this session. A command that prints a secret, such as `claude setup-token`,
+  goes to a terminal of their own instead, so the value never enters the conversation.

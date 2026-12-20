@@ -34,8 +34,8 @@ then does it run `ops/run/<id>.sh`. All of these files are red.
 1. Write `ops/run/<id>.sh`. Read what you need from the environment: `HEALTH_URL`, `SMOKE_PATHS` (repository variables),
    `DEPLOY_TOKEN` (an environment secret of `production`), `GH_TOKEN`, `REPO`, and `ARGS` (the run's input).
 2. Add it to `ops/actions.yaml` with a grade, what it `does`, and how to `undo` it.
-3. If it needs a new secret, add it to the `production` environment (`gh secret set <NAME> --env production`), and pass
-   it in `ops.yml`'s run step.
+3. If it needs a new secret, add it to the `production` environment with the owner's login
+   (`GH_CONFIG_DIR=~/.config/gh-owner gh secret set <NAME> --env production`), and pass it in `ops.yml`'s run step.
 4. All of this is red: a pull request, the owner's approval, then it exists.
 
 ## Monitoring

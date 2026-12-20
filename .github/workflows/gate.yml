@@ -118,7 +118,7 @@ jobs:
             exit 0
           fi
           if [ -z "${ANTHROPIC_API_KEY}${CLAUDE_CODE_OAUTH_TOKEN}" ]; then
-            msg='AI review needs a repository secret: CLAUDE_CODE_OAUTH_TOKEN (made with: claude setup-token) or ANTHROPIC_API_KEY. Pull requests from forks get no secrets. To run without it, set "aiReview": "off" in tools/kit/kit.config.json.'
+            msg='AI review needs a repository secret: CLAUDE_CODE_OAUTH_TOKEN (made with: claude setup-token) or ANTHROPIC_API_KEY. Pull requests from forks get no secrets. To run without it, see "AI review first" in docs/github-setup.md.'
             echo "::error::$msg"
             printf '%s\n' "$msg" > review.md
             exit 1

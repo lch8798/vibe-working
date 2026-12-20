@@ -52,11 +52,13 @@ Kickoff ends when `/deploy-check` says **Live**.
 ```bash
 node tools/kit/setup.mjs --owner <your-login> --solo      # or --bot <bot-login>
 # create your app, fill in "verify" in tools/kit/kit.config.json and the placeholders in zones.yaml
+# no Claude subscription or API key for the gate's AI review? set "aiReview": "off" in tools/kit/kit.config.json now
 node tools/kit/zones.mjs codeowners --write
 node tools/kit/verify.mjs --install && node tools/kit/verify.mjs --all
 git add -A && git commit -m "Start" && git push -u origin main
+claude setup-token        # then paste the token into the next command (skip both if AI review is off)
+GH_CONFIG_DIR=~/.config/gh-owner gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <you>/<your-repo>
 GH_CONFIG_DIR=~/.config/gh-owner bash tools/kit/github/apply.sh <you>/<your-repo> --solo
-claude setup-token && gh secret set CLAUDE_CODE_OAUTH_TOKEN
 ```
 </details>
 

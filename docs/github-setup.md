@@ -34,6 +34,28 @@ Your own login lives in a separate folder that Claude never reads (the guard and
 GH_CONFIG_DIR=~/.config/gh-owner gh auth login      # you, in a browser
 ```
 
+## AI review first
+
+The gate's AI review reads yellow and red pull requests. It needs a repository secret: a token from
+`claude setup-token` (a Claude subscription) or an Anthropic API key. Add it in a terminal of your own, not with `!` in
+Claude Code, because `claude setup-token` prints the token. Only the owner can add secrets to a personal repository, so
+use the owner's login:
+
+```bash
+claude setup-token        # prints a token: paste it when each of the next two commands asks
+GH_CONFIG_DIR=~/.config/gh-owner gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo>
+GH_CONFIG_DIR=~/.config/gh-owner gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo <owner>/<repo> --app dependabot
+```
+
+With an API key, name it `ANTHROPIC_API_KEY` instead. The Dependabot copy matters: Dependabot's pull requests change
+dependencies or workflows, which are red. Without a secret, yellow and red pull requests fail on purpose.
+
+No subscription or key? Set `"aiReview": "off"` in `tools/kit/kit.config.json` **before** main is protected; yellow
+changes then merge on checks alone. The order matters because the gate reads that setting from main: once main is
+protected, the pull request that turns AI review off is judged with it on, and without a secret it cannot pass. If you
+are already there, add the secret, or set `main-gate` to **Disabled** in **Settings > Rules > Rulesets**, merge that
+one pull request, and set it back to **Active**.
+
 ## Apply the settings
 
 Run this yourself, in your own terminal (or as `! <command>` in Claude Code):
@@ -58,11 +80,7 @@ It is safe to run again. It sets:
      never main.
 6. **The `production` environment**, open only to main: the place for production secrets that `ops.yml` uses.
 
-Then add the secret for the gate's AI review: `claude setup-token` (needs a Claude subscription) and
-`gh secret set CLAUDE_CODE_OAUTH_TOKEN`, or `gh secret set ANTHROPIC_API_KEY` with an API key. Add the same secret under
-**Settings > Secrets and variables > Dependabot**, or Dependabot's pull requests cannot pass a yellow gate.
-Without a secret, yellow and red pull requests fail on purpose. To run without AI review, set `"aiReview": "off"` in
-`tools/kit/kit.config.json` (a red change, so it needs a merged pull request).
+If AI review is on and the repository has no secret yet, the script says so before it protects main.
 
 ## Check that it holds
 
