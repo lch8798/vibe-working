@@ -87,3 +87,4 @@ green:
             "examples/**", "README.md", "README.*.md",
             "<UI components, e.g. src/components>/**", "<copy and strings, e.g. src/messages>/**"]
     why: Easy to undo. Passing the automated checks is enough.
+# test
