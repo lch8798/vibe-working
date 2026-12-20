@@ -70,7 +70,8 @@ Claude Code 2.1.341 이상, Node.js 22.20 이상, git, GitHub CLI가 필요해�
 
 문서는 영어로 되어 있어요: [시작하기](docs/getting-started.md), [동작 방식](docs/how-it-works.md), [구역](docs/zones.md),
 [하루의 흐름](docs/workflow.md), [GitHub 설정](docs/github-setup.md), [배포](docs/deploy.md), [운영](docs/operations.md),
-[스택 고르기](docs/stack.md), [기계와 폰](docs/machines.md), [디스크](docs/disk.md), [한계](docs/limits.md), [출처](docs/credits.md).
+[스택 고르기](docs/stack.md), [기계와 폰](docs/machines.md), [디스크](docs/disk.md), [한계](docs/limits.md), [출처](docs/credits.md),
+[변경 기록](docs/changelog.md).
 
 에이전트는 사람이 쓰는 언어로 답해요. 기획서와 명세도 기획서의 언어로 써요(`openspec/config.yaml`).
 

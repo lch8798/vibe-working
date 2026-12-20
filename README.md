@@ -178,6 +178,7 @@ required check that uses main's rules, code owner approval for red, and a bot to
 | [How it works](docs/how-it-works.md) | [Deploy](docs/deploy.md) | [Choosing a stack](docs/stack.md) |
 | [The daily loop](docs/workflow.md) | [Operations](docs/operations.md) | [Limits](docs/limits.md) |
 | [Machines and phone](docs/machines.md) | [Disk space](docs/disk.md) | [Credits](docs/credits.md) |
+| | | [Changelog](docs/changelog.md) |
 
 ## Contributing
 
