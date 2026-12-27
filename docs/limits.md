@@ -4,10 +4,10 @@ What this kit does not do, so you do not rely on it for that.
 
 - **Hooks are not a security boundary.** The guard reads the text of a command, and a script only when the same command
   writes it. It does not know what a program does with the files it opens, what a variable from elsewhere holds, or that a
-  command writes over a file git does not keep, and in PowerShell it knows only the most common forms. It does not see other
-  tools (connectors, web pages), not even when bypass permissions mode is refused. A command written to hide what it does can
-  get past it. It exists to stop honest mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and
-  a bot token that cannot change workflows.
+  command writes over a file git does not keep, and in PowerShell it knows only the most common forms. It does not judge what
+  other tools do (connectors, web pages). A command written to hide what it does can get past it. It exists to stop honest
+  mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
+  workflows.
 - **If you choose bypass permissions mode, only the deny list and the guard are left**
   ([how](how-it-works.md#on-your-machine), [why](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). What they deny
   stays blocked, in every mode. The guard's questions appear in that mode today, but Claude Code's documentation promises only

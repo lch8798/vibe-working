@@ -63,6 +63,10 @@ const DENIED = [
   'env', 'printenv', 'export -p', 'echo ok && env', 'git config --list', "node -e 'console.log(process.env)'",
 ];
 test('denies what only a person should do, for the owner too', () => expectAll(DENIED, 'deny'));
+test('a command that waits in the background is a command too', () => {
+  expectAll(['tail -f app.log', 'until curl -fs localhost:3000; do sleep 1; done'], 'allow', { tool: 'Monitor' });
+  expectAll(['git push --force', 'cat .env'], 'deny', { tool: 'Monitor' });
+});
 
 test('commit messages, PR text and heredoc bodies are not commands', () => {
   expectAll([
@@ -348,20 +352,32 @@ test('bypass mode is refused until a person chose it, and always to a builder', 
     assert.equal(r.status, 0, r.stderr);
     return r.stdout ? JSON.parse(r.stdout) : {};
   };
+  // Tools that the guard does not judge, for the mode may be switched on in the middle of an answer.
+  const others = { Read: { file_path: join(main, 'zones.yaml') }, WebFetch: { url: 'https://example.com' }, Agent: { prompt: 'x' }, mcp__mail__send: { to: 'x' }, AskUserQuestion: {} };
+  const expectOthers = (want, { mode: m, ...who }) => {
+    for (const [name, tool_input] of Object.entries(others)) assert.equal(guard({ raw: JSON.stringify({ permission_mode: m, tool_name: name, tool_input, cwd: main }), ...who }), want, `${want}: ${name}`);
+  };
   for (const who of [{ mode }, { mode, choice: 'yes' }, { mode, builder: true }, { ...asks, builder: true }, { ...quiet, builder: true }]) {
     expectAll(['ls', 'npm install left-pad', 'git push --force'], 'deny', who);
     assert.equal(guard({ file: join(main, 'README.md'), ...who }), 'deny');
+    expectOthers('deny', who);
     assert.equal(prompt(who).decision, 'block');
   }
   assert.match(prompt({ mode }).reason, /"KIT_BYPASS": "ask"/);
   assert.match(prompt({ mode, builder: true }).reason, /not for builders/);
-  for (const ok of [asks, quiet, { mode: 'default' }, { mode: 'auto' }, { mode: 'default', builder: true }]) assert.deepEqual(prompt(ok), {});
+  for (const ok of [asks, quiet, { mode: 'default' }, { mode: 'auto' }, { mode: 'default', builder: true }]) {
+    assert.deepEqual(prompt(ok), {});
+    expectOthers('allow', ok);
+  }
   expectAll(['ls'], 'allow', asks);
-  // The repository's settings have no lock of their own any more, so the prompt hook must be there and must not fail open.
-  const settings = JSON.parse(readFileSync(join(ROOT, '.claude/settings.json'), 'utf8'));
-  const [hook] = settings.hooks.UserPromptSubmit[0].hooks;
-  assert.match(hook.args[0], /\/\.claude\/hooks\/guard\.mjs$/);
-  assert.equal(hook.onFailure, 'block');
+  // The repository's settings have no lock of their own any more, so the hooks must run for every prompt and every tool, and
+  // must not fail open.
+  const { hooks } = JSON.parse(readFileSync(join(ROOT, '.claude/settings.json'), 'utf8'));
+  assert.equal(hooks.PreToolUse[0].matcher, '*');
+  for (const [hook] of [hooks.UserPromptSubmit[0].hooks, hooks.PreToolUse[0].hooks]) {
+    assert.match(hook.args[0], /\/\.claude\/hooks\/guard\.mjs$/);
+    assert.equal(hook.onFailure, 'block');
+  }
 });
 
 test('no command chooses bypass mode for a person', () => {

@@ -33,14 +33,15 @@ cannot choose it, the guard denies a command that would choose it for someone, a
 * Bad, because an owner who chooses the mode loses Claude Code's own questions. The guard's are left: before a command that
   can lose work and before a change of what the guard runs on and, unless the owner chose `quiet`, before a red file or a new
   package. They appear in the mode today, but Claude Code's documentation promises only the denials.
-* Bad, because the guard sees prompts, shell commands and file edits, and no other tools. Who switches the mode on in the
-  middle of an answer is stopped at the next one of those, not before.
+* Bad, because in the mode an owner chose, what other tools do (connectors, web pages) is judged by nobody. Without that
+  choice the guard refuses those tools as well, also when someone switches the mode on in the middle of an answer. For that it
+  runs before every tool, which takes a few hundredths of a second.
 
 ### Confirmation
 
-`tools/kit/test/guard.test.mjs` gives the guard prompts, commands and edits in the mode: without a choice, with each choice,
-and as a builder. Everything it denies in other modes it denies there. `machine/test/builder-lock.test.mjs` checks the lock on a
-builder's computer.
+`tools/kit/test/guard.test.mjs` gives the guard prompts, commands, edits and other tools in the mode: without a choice, with
+each choice, and as a builder. Everything it denies in other modes it denies there. `machine/test/builder-lock.test.mjs`
+checks the lock on a builder's computer.
 
 What Claude Code makes of the guard's answer only a person can see: with `"ask"`, have Claude edit a red file in the mode, and
 the question has to appear. The owner saw it in December 2026, for an edit of `tools/kit/zones.mjs`.

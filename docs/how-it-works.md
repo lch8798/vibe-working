@@ -22,8 +22,8 @@ flowchart TB
 
 ## On your machine
 
-**The guard** (`.claude/hooks/guard.mjs`) runs before every shell command and file edit Claude makes, and before the
-shell commands that skills run while they load.
+**The guard** (`.claude/hooks/guard.mjs`) judges every shell command and file edit before Claude makes it, and the shell
+commands that skills run while they load.
 
 | It sees | It does |
 | --- | --- |
@@ -36,9 +36,9 @@ It judges the words of each command, in the folder it runs in: a search for `git
 taken for one. It is best effort: it does not see what a script or a program does, and a determined person or a clever enough
 command can get past a hook. That is why the real locks are on GitHub ([limits.md](limits.md)).
 
-**Bypass permissions mode is off** until a person chooses it for themselves: the guard refuses every prompt, command and
-edit in it, and says how to choose. The choice is a line in your own Claude Code settings (`~/.claude/settings.json`),
-and a builder does not have it:
+**Bypass permissions mode is off** until a person chooses it for themselves: the guard refuses every prompt and every tool in
+it, and says how to choose. The choice is a line in your own Claude Code settings (`~/.claude/settings.json`), and a builder
+does not have it:
 
 | `"env": { "KIT_BYPASS": ... }` | In bypass permissions mode |
 | --- | --- |

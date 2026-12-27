@@ -8,10 +8,11 @@ you want. Each entry names the files it touched.
 ## 2026-12-28: an owner can choose bypass permissions mode
 
 `.claude/settings.json` turned bypass permissions mode off for everyone, and Claude Code lets nobody turn it back on from
-their own settings, the owner included. Now the guard keeps it off: in that mode it refuses every prompt, command and
-edit. An owner can choose the mode with `KIT_BYPASS` in their own Claude Code settings, and with it whether the guard still asks
-about red files ([how-it-works.md](how-it-works.md#on-your-machine)). A builder is refused whatever is set. The gate judges
-a pull request as before.
+their own settings, the owner included. Now the guard keeps it off: in that mode it refuses every prompt and every tool. For
+that it runs before every tool, which takes a few hundredths of a second. An owner can choose the mode with `KIT_BYPASS` in
+their own Claude Code settings, and with it whether the guard still asks about red files
+([how-it-works.md](how-it-works.md#on-your-machine)). A builder is refused whatever is set. The gate judges a pull request as
+before.
 
 The guard also got better at noticing, in every mode:
 

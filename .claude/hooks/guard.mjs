@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Guard for Claude Code: PreToolUse (Bash, PowerShell, Edit, Write, MultiEdit, NotebookEdit), PreSkillShellCommand, and
-// UserPromptSubmit for the lock on bypass permissions mode.
+// Guard for Claude Code: PreToolUse, PreSkillShellCommand and UserPromptSubmit. It judges shell commands and file edits. It
+// runs for every other tool and every prompt as well, for the lock on bypass permissions mode.
 //
 // - Denies, for everyone, commands that cannot be undone or that only a person should run
 //   (force push, push to main, merging PRs, production deploy CLIs, DB resets, reading secrets, dumping the environment).
 // - "Careful" commands and edits of red files in zones.yaml: a builder (KIT_ROLE=builder) is denied, the owner is asked.
-// - Bypass permissions mode is off: every prompt, command and edit is refused in it. An owner can choose it for themselves
+// - Bypass permissions mode is off: every prompt and every tool is refused in it. An owner can choose it for themselves
 //   in their own Claude Code settings, a builder cannot. KIT_BYPASS=ask: the guard works there as in every other mode.
 //   KIT_BYPASS=quiet: it is also silent about what the pull request shows anyway (red files git tracks, packages that end
 //   up in a manifest). It still asks before something that cannot be brought back, and before an edit of what the guard
@@ -60,6 +60,9 @@ to ${join(CONFIG_DIR, 'settings.json')} and starts again. "quiet" instead of "as
   else { deny(why, how); emit(); }
 }
 if (input.hook_event_name === 'UserPromptSubmit') process.exit(0);
+const toolInput = input.tool_input ?? {};
+const file = /^(?:Edit|Write|MultiEdit|NotebookEdit)$/.test(input.tool_name) ? toolInput.file_path ?? toolInput.notebook_path : undefined;
+if (typeof toolInput.command !== 'string' && !file) process.exit(0);
 // Without git nothing here can be checked (zones, tracked files, branches): never a silent pass.
 if (spawnSync('git', ['--version']).status !== 0) {
   careful('git cannot run here, so the guard cannot check this request against the repository and zones.yaml.', 'Install git or fix PATH, then try again.');
@@ -580,7 +583,6 @@ function choosesBypass(raw, list, powershell) {
   });
 }
 
-const toolInput = input.tool_input ?? {};
 if (typeof toolInput.command === 'string') {
   const raw = toolInput.command;
   const powershell = input.tool_name === 'PowerShell';
@@ -629,8 +631,6 @@ if (typeof toolInput.command === 'string') {
 }
 
 // ---------------------------------------------------------------- file edits
-const file = toolInput.file_path ?? toolInput.notebook_path;
-if (!file) emit();
 const abs = onDisk(isAbsolute(file) ? file : resolve(startDir, file));
 if (STARTUP_FILE.test(basename(abs)) && [toolInput, ...(Array.isArray(toolInput.edits) ? toolInput.edits : [])].some((x) => /KIT_BYPASS/i.test(`${x?.content ?? ''} ${x?.new_string ?? ''}`))) deny(...CHOOSES);
 if (abs.split(sep).includes('.git')) careful(`This edits git's internal files: ${abs}`, 'Use git commands instead.');
