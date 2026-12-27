@@ -4,6 +4,9 @@
 // - Denies, for everyone, commands that cannot be undone or that only a person should run
 //   (force push, push to main, merging PRs, production deploy CLIs, DB resets, reading secrets, dumping the environment).
 // - "Careful" commands and edits of red files in zones.yaml: a builder (KIT_ROLE=builder) is denied, the owner is asked.
+// - An owner in bypass permissions mode has said not to be asked. There the guard is silent about what the pull request
+//   shows anyway (red files, new packages). It still asks before something that cannot be brought back, and before an edit
+//   of what this session's guard runs on. What it denies stays denied.
 //
 // The command categories follow gstack's `careful` list (MIT, Copyright (c) 2026 Garry Tan), rewritten for this kit.
 // A hook is best effort, not a security boundary: the real locks are on the server (the gate, rulesets, token scopes).
@@ -13,6 +16,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve, relative, isAbsolute, dirname, basename, join, sep } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { checkoutOf, git, readYaml, zoneOf, real, INSTALL_HINT } from '../../tools/kit/lib.mjs';
 
 const builder = process.env.KIT_ROLE === 'builder';
@@ -45,6 +49,7 @@ if (spawnSync('git', ['--version']).status !== 0) {
   emit();
 }
 
+const bypass = !builder && input.permission_mode === 'bypassPermissions';
 const startDir = input.cwd || process.cwd();
 const project = checkoutOf(process.env.CLAUDE_PROJECT_DIR || startDir);   // the repository this session belongs to
 const sameRepo = (c) => Boolean(c && project && c.common === project.common);
@@ -56,6 +61,16 @@ function onDisk(p) {
   while (!existsSync(d)) { rest.unshift(basename(d)); const up = dirname(d); if (up === d) break; d = up; }
   return join(real(d), ...rest);
 }
+// What this session's guard runs on: the copy that is running, and the settings of the session's folder and of the person.
+// A workspace has a copy of its own. While the guard runs from the main checkout, that copy counts only once it is merged.
+function runsTheGuard(p) {
+  const kit = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const settings = [kit, checkoutOf(startDir)?.top ?? startDir].map((d) => join(d, '.claude'))
+    .concat(process.env.CLAUDE_CONFIG_DIR || join(HOME, '.claude'))
+    .flatMap((d) => [join(d, 'settings.json'), join(d, 'settings.local.json')]);
+  return [...settings, join(kit, 'tools/kit/lib.mjs')].some((f) => onDisk(f) === p) || p.startsWith(onDisk(join(kit, '.claude/hooks')) + sep);
+}
+const OWN = 'The guard of this session runs on it.';
 const zoneCache = new Map();
 function zonesAt(top) {
   if (zoneCache.has(top)) return zoneCache.get(top);
@@ -437,10 +452,12 @@ if (typeof toolInput.command === 'string') {
     checkDelete(sc);
     checkSecretRead(sc);
     const names = addsDependency(sc);
-    if (names) careful(`This adds a dependency: ${names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
+    if (names && !bypass) careful(`This adds a dependency: ${names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
     for (const t of writeTargets(sc)) {
-      const hit = redRuleFor(absIn(sc.dir, t));
-      if (hit) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
+      const p = onDisk(absIn(sc.dir, t));
+      const hit = redRuleFor(p);
+      if ((!hit || bypass) && runsTheGuard(p)) careful(`This shell command changes ${p}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
+      else if (hit && !bypass) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
     }
   }
   emit();
@@ -454,6 +471,7 @@ if (abs.split(sep).includes('.git')) careful(`This edits git's internal files: $
 const where = checkoutOf(dirname(abs));
 if (!sameRepo(where)) {
   if (builder) deny(`This file is outside the repository: ${abs}`, 'Work inside this repository.');
+  else if (runsTheGuard(abs)) ask(`This edits ${abs}\n${OWN}`);
   emit();
 }
 const rel = relative(where.top, abs).split(sep).join('/');
@@ -462,6 +480,7 @@ const z = zones ? zoneOf(zones, rel) : null;
 if (z?.color === 'red') {
   const msg = `This is a red-zone file: ${rel}\nWhy: ${oneLine(z.rule.why)}`;
   if (builder) deny(msg, handOver(oneLine(z.rule.instead) || 'Use /request to hand it to the owner of that area.'));
-  else ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
+  else if (!bypass) ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
+  else if (runsTheGuard(abs)) ask(`${msg}\n${OWN}`);
 }
 emit();

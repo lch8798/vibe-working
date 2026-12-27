@@ -5,17 +5,25 @@ no later changes by itself: compare this page with
 [the template's own](https://github.com/lch8798/vibe-working/blob/main/docs/changelog.md) and bring over the changes
 you want. Each entry names the files it touched.
 
-## 2026-12-28: the repository no longer turns bypass permissions mode off
+## 2026-12-28: bypass permissions mode is each person's choice
 
 `.claude/settings.json` turned bypass permissions mode off for everyone who opened the repository, the owner included.
-That line is gone, so each person's own settings decide. A builder's computer keeps the mode off only once
-`machine/claude/managed-settings.builder.json` is installed there, and the setup scripts do not install it.
+The owner of this template decided that the mode belongs to the person: the line is gone, and each person's own settings
+decide.
 
-In bypass mode the deny list and everything the guard denies are still blocked. Claude Code's documentation does not say
-whether the guard's questions to the owner still appear. If they do not, careful commands such as `git reset --hard` run
-at once, and an agent can edit red files, the guard included, without asking. See [limits.md](limits.md).
+An owner who turns the mode on has said not to be asked. So there the guard no longer asks about what the pull request
+shows anyway, which is edits of red files and new packages. It still asks before something that cannot be brought back,
+and before an edit of the settings and hooks it runs on. What it denies stays denied, and a builder is denied as before.
+In every mode the guard now also asks before an edit of your own Claude Code settings (`~/.claude/settings.json`).
 
-Files: `.claude/settings.json`, `docs/limits.md`.
+A builder's computer keeps the mode off through `machine/claude/managed-settings.builder.json`, but nothing had anyone
+install that file. `setup.sh --builder` now stops until it is installed, and prints the command that installs it. If
+builders work in your repository, run it on each of their computers before you bring this change over: until then, the
+line that goes away is what keeps the mode off there.
+
+Files: `.claude/settings.json`, `.claude/hooks/guard.mjs` and its test, `.claude/hooks/session-start.mjs`, `CLAUDE.md`,
+`machine/claude/builder-lock.mjs` and its test, `machine/mac/setup.sh`, `machine/linux/setup.sh`, `machine/README.md`,
+`README.md`, `README.ko.md`, and in `docs/`: `how-it-works.md`, `limits.md`, `machines.md`, `workflow.md`, `zones.md`.
 
 ## 2026-12-20: decide AI review before main is protected
 

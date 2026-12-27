@@ -6,9 +6,11 @@ What this kit does not do, so you do not rely on it for that.
   a script that runs other commands, or a tool that is not a shell command can get past it. It exists to stop honest
   mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
   workflows.
-- **Bypass permissions mode may skip the guard's questions.** The deny list and what the guard denies hold in every mode.
-  Claude Code does not document what happens to the questions it asks the owner (careful commands, red files). In that
-  mode, commit before work that could be lost, and read red changes in the pull request.
+- **In bypass permissions mode the guard asks less.** Whoever turns the mode on has said not to be asked. What the deny
+  list and the guard deny stays blocked. Red files and new packages go through without a question: read them in the pull
+  request, and know that a package's install scripts run at once. The guard still asks before something that cannot be
+  brought back, but Claude Code does not promise that a hook's question appears in that mode, so commit before work that
+  could be lost.
 - **Solo mode is weaker.** The agent acts with your token: it could change workflows or settings, and GitHub cannot require
   an approval from you on your own pull requests. Use a bot account when anyone else's money or data is involved.
 - **Private repositories on GitHub Free** get no rulesets, code owners or environment branch rules. The gate reports

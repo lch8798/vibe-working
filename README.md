@@ -106,6 +106,7 @@ $ npm install left-pad                    asks     This adds a dependency: left-
 $ git commit -m "never git push --force"  allowed  (words in a message are not commands)
 ```
 
+In bypass permissions mode the guard asks an owner only before something that cannot be brought back, and "denied" stays denied.
 With `KIT_ROLE=builder` (someone who is not the owner), every "asks" becomes "denied", and `/request` hands the change
 to the owner instead. The guard has [tests for each of these](tools/kit/test/guard.test.mjs).
 

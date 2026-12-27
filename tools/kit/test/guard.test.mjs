@@ -28,13 +28,14 @@ before(() => {
 after(() => box.cleanup());
 
 function guard(opts) { return run(opts).decision; }
-function run({ command, file, tool, cwd = main, project = main, builder = false, raw }) {
+function run({ command, file, tool, cwd = main, project = main, builder = false, mode = 'default', config, raw }) {
   const input = raw ?? JSON.stringify({
+    permission_mode: mode,
     tool_name: tool ?? (command !== undefined ? 'Bash' : 'Write'),
     tool_input: command !== undefined ? { command } : { file_path: file, content: 'x' },
     cwd,
   });
-  const env = { ...box.env, CLAUDE_PROJECT_DIR: project, ...(builder ? { KIT_ROLE: 'builder' } : {}) };
+  const env = { ...box.env, CLAUDE_PROJECT_DIR: project, ...(builder ? { KIT_ROLE: 'builder' } : {}), ...(config ? { CLAUDE_CONFIG_DIR: config } : {}) };
   const r = sh(cwd, env, process.execPath, [GUARD], input);
   assert.equal(r.status, 0, r.stderr);
   if (!r.stdout.trim()) return { decision: 'allow', reason: '' };
@@ -190,6 +191,43 @@ test('edits outside the repository: the owner passes, a builder is stopped', () 
   assert.equal(guard({ file: join(box.dir, 'elsewhere.txt'), builder: true }), 'deny');
   assert.equal(guard({ file: join(other, 'package.json') }), 'allow');
   assert.equal(guard({ file: join(other, 'package.json'), builder: true }), 'deny');
+});
+
+test('bypass mode: the owner is not asked about what the pull request shows', () => {
+  const mode = 'bypassPermissions';
+  for (const file of ['package.json', 'db/new/0001_init.sql', 'zones.yaml', '.github/workflows/gate.yml']) {
+    assert.equal(guard({ file: join(main, file), mode }), 'allow', file);
+    assert.equal(guard({ file: join(main, file), mode: 'auto' }), 'ask', file);
+  }
+  expectAll(['echo {} > package.json', 'npm install left-pad'], 'allow', { mode });
+  // A builder's mode is locked, and a builder is denied whatever the mode says.
+  assert.equal(guard({ file: join(main, 'package.json'), mode, builder: true }), 'deny');
+  assert.equal(guard({ command: 'npm install left-pad', mode, builder: true }), 'deny');
+});
+
+test('bypass mode: what cannot be brought back still asks, and what is denied stays denied', () => {
+  const mode = 'bypassPermissions';
+  expectAll(['rm -rf renders', 'git reset --hard', 'git clean -fdx', 'sudo true'], 'ask', { mode });
+  assert.equal(guard({ file: join(main, '.git/config'), mode }), 'ask');
+  expectAll(['git push --force', 'git push origin main', 'cat .env', 'gh pr merge 1', 'terraform apply'], 'deny', { mode });
+  assert.equal(guard({ raw: 'not json' }), 'ask');
+});
+
+test('bypass mode: the guard of this session is not changed without a question', () => {
+  const mode = 'bypassPermissions';
+  const config = join(box.dir, 'config');
+  mkdirSync(config, { recursive: true });
+  assert.equal(guard({ file: GUARD, cwd: ROOT, project: ROOT, mode }), 'ask');
+  assert.equal(guard({ file: join(ROOT, 'tools/kit/lib.mjs'), cwd: ROOT, project: ROOT, mode }), 'ask');
+  assert.equal(guard({ file: join(main, '.claude/settings.json'), mode }), 'ask');
+  assert.equal(guard({ command: 'echo {} > .claude/settings.local.json', mode }), 'ask');
+  for (const m of [mode, 'default']) {   // the person's own settings are outside the repository
+    assert.equal(guard({ file: join(config, 'settings.json'), config, mode: m }), 'ask');
+    assert.equal(guard({ command: `echo {} > ${join(config, 'settings.json')}`, config, mode: m }), 'ask');
+  }
+  // A workspace's copy counts once it is merged.
+  assert.equal(guard({ file: join(wt, '.claude/hooks/guard.mjs'), cwd: wt, mode }), 'allow');
+  assert.equal(guard({ file: join(wt, '.claude/hooks/guard.mjs'), cwd: wt }), 'ask');
 });
 
 test('worktrees: zones are judged in the checkout that holds the file', () => {

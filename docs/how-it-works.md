@@ -34,6 +34,10 @@ shell commands that skills run while they load.
 
 It is best effort: a determined person or a clever enough command can get past a hook. That is why the real locks are on GitHub.
 
+An owner in bypass permissions mode has said not to be asked. There the guard is silent about red files and new packages,
+which the pull request shows anyway. It still asks before something that cannot be brought back, and before an edit of
+the settings and hooks it runs on.
+
 **Workspaces** (`tools/kit/ws.mjs`) are git worktrees with a label: one per change, next to your repository
 (`../<repo>.worktrees/<name>`). Creating one checks free disk space and the number of open workspaces, assigns a port
 and copies your local settings. Finishing one deletes rebuildable folders, moves unknown ignored files (maybe paid-for

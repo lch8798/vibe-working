@@ -62,6 +62,7 @@ workspace: leave the Claude session and choose to remove the worktree, or `node 
 
 ## For builders
 
-Someone who is not the owner works with `KIT_ROLE=builder` (set by `machine/claude/managed-settings.builder.json`).
+Someone who is not the owner works with `KIT_ROLE=builder`, set by the locked settings that `setup.sh --builder` has them
+install ([machines.md](machines.md#a-builders-computer)).
 Everything is the same, except that the guard denies instead of asking: red files, dependencies, deletes of files git
 cannot bring back. `/request` turns a blocked change into a request to the owner.
