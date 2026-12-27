@@ -5,6 +5,16 @@ no later changes by itself: compare this page with
 [the template's own](https://github.com/lch8798/vibe-working/blob/main/docs/changelog.md) and bring over the changes
 you want. Each entry names the files it touched.
 
+## 2026-12-28: the repository no longer turns bypass permissions mode off
+
+`.claude/settings.json` turned bypass permissions mode off for everyone who opened the repository, the owner included.
+That line is gone, so each person's own settings decide. A builder's computer keeps the mode off through
+`machine/claude/managed-settings.builder.json`. In bypass mode the deny list and everything the guard denies are still
+blocked. Claude Code's documentation does not say whether the guard's questions to the owner (red files, careful
+commands) still appear in that mode, so read red changes yourself before you merge.
+
+Files: `.claude/settings.json`.
+
 ## 2026-12-20: decide AI review before main is protected
 
 The gate reads `"aiReview"` from main, so with AI review on and no secret, the pull request that turns it off could
