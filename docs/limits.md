@@ -6,6 +6,9 @@ What this kit does not do, so you do not rely on it for that.
   a script that runs other commands, or a tool that is not a shell command can get past it. It exists to stop honest
   mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
   workflows.
+- **Bypass permissions mode may skip the guard's questions.** The deny list and what the guard denies hold in every mode.
+  Claude Code does not document what happens to the questions it asks the owner (careful commands, red files). In that
+  mode, commit before work that could be lost, and read red changes in the pull request.
 - **Solo mode is weaker.** The agent acts with your token: it could change workflows or settings, and GitHub cannot require
   an approval from you on your own pull requests. Use a bot account when anyone else's money or data is involved.
 - **Private repositories on GitHub Free** get no rulesets, code owners or environment branch rules. The gate reports
