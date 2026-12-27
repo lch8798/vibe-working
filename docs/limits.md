@@ -2,10 +2,12 @@
 
 What this kit does not do, so you do not rely on it for that.
 
-- **Hooks are not a security boundary.** The guard reads commands with patterns. A command written to hide what it does,
-  a script that runs other commands, or a tool that is not a shell command can get past it. It exists to stop honest
-  mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
-  workflows.
+- **Hooks are not a security boundary.** The guard reads the text of a command, and a script only when the same command
+  writes it. It does not know what a program does with the files it opens, what a variable from elsewhere holds, or that a
+  command writes over a file git does not keep, and in PowerShell it knows only the most common forms. It does not see other
+  tools (connectors, web pages), not even when bypass permissions mode is refused. A command written to hide what it does can
+  get past it. It exists to stop honest mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and
+  a bot token that cannot change workflows.
 - **If you choose bypass permissions mode, only the deny list and the guard are left** ([how-it-works.md](how-it-works.md#on-your-machine)).
   What they deny stays blocked, but Claude Code does not promise that a hook's question appears in that mode, so commit
   before work that could be lost. With `KIT_BYPASS=quiet` you read red files and new packages in the pull request, after a
