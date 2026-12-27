@@ -68,6 +68,10 @@ red:
          toolchain, how git shows changes to the checks, the secret scanner's settings, and the check settings themselves.
     instead: When a check fails, fix the code. Never loosen the check.
 
+  - paths: ["machine/claude/**"]
+    owner: platform
+    why: Claude Code settings that lock a builder's computer.
+
   - when_diff_matches: ["(?i)\\b(drop|rename|truncate)\\s+(table|column|schema)\\b", "(?i)\\balter\\s+table\\b[^;]*\\bdrop\\b"]
     owner: data
     why: SQL that deletes or renames stored data. Test files are left out (they create and drop their own tables).

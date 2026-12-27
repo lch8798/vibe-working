@@ -1,19 +1,21 @@
 #!/usr/bin/env node
-// Guard for Claude Code: PreToolUse (Bash, PowerShell, Edit, Write, MultiEdit, NotebookEdit) and PreSkillShellCommand.
+// Guard for Claude Code: PreToolUse (Bash, PowerShell, Edit, Write, MultiEdit, NotebookEdit), PreSkillShellCommand, and
+// UserPromptSubmit for the lock on bypass permissions mode.
 //
 // - Denies, for everyone, commands that cannot be undone or that only a person should run
 //   (force push, push to main, merging PRs, production deploy CLIs, DB resets, reading secrets, dumping the environment).
 // - "Careful" commands and edits of red files in zones.yaml: a builder (KIT_ROLE=builder) is denied, the owner is asked.
-// - Bypass permissions mode is refused to a builder, and changes nothing for the owner. An owner who does not want to be
-//   asked there sets KIT_BYPASS=quiet in their own Claude Code settings: then the guard is silent, in that mode only, about
-//   what the pull request shows anyway (red files, new packages). It still asks before something that cannot be brought
-//   back, and before an edit of what this session's guard runs on, those settings included. What it denies stays denied.
+// - Bypass permissions mode is off: every prompt, command and edit is refused in it. An owner can choose it for themselves
+//   in their own Claude Code settings, a builder cannot. KIT_BYPASS=ask: the guard works there as in every other mode.
+//   KIT_BYPASS=quiet: it is also silent about what the pull request shows anyway (red files git tracks, packages that end
+//   up in a manifest). It still asks before something that cannot be brought back, and before an edit of what the guard
+//   runs on, those settings included. What it denies stays denied.
 //
 // The command categories follow gstack's `careful` list (MIT, Copyright (c) 2026 Garry Tan), rewritten for this kit.
 // A hook is best effort, not a security boundary: the real locks are on the server (the gate, rulesets, token scopes).
 // "Ask" only means something when a person can answer; in `claude -p` and denyInsteadOfPrompting sessions it denies.
 // Every concern in a request is collected and the strongest decides (deny, then ask), so an early "ask" never hides a "deny".
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve, relative, isAbsolute, dirname, basename, join, sep } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
@@ -44,15 +46,24 @@ process.on('uncaughtException', (e) => { careful(`The guard could not check this
 
 let input = {};
 try { input = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { careful('The guard could not read its input.', 'Try again.'); emit(); }
+const CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR || join(HOME, '.claude');
+const bypass = input.permission_mode === 'bypassPermissions';
+const quiet = bypass && !builder && process.env.KIT_BYPASS === 'quiet';
+if (bypass && !quiet && (builder || process.env.KIT_BYPASS !== 'ask')) {
+  const why = builder ? 'Bypass permissions mode is not for builders.' : 'Bypass permissions mode is off in this repository until you choose it for yourself.';
+  const how = 'Leave it with Shift+Tab, or start Claude Code again without it.' + (builder ? '' : ` To choose it, a person adds
+  "env": { "KIT_BYPASS": "ask" }
+to ${join(CONFIG_DIR, 'settings.json')} and starts again. "quiet" instead of "ask": no questions about red files either (docs/how-it-works.md).`);
+  if (input.hook_event_name === 'UserPromptSubmit') process.stdout.write(JSON.stringify({ decision: 'block', reason: `${why}\n${how}` }));
+  else { deny(why, how); emit(); }
+}
+if (input.hook_event_name === 'UserPromptSubmit') process.exit(0);
 // Without git nothing here can be checked (zones, tracked files, branches): never a silent pass.
 if (spawnSync('git', ['--version']).status !== 0) {
   careful('git cannot run here, so the guard cannot check this request against the repository and zones.yaml.', 'Install git or fix PATH, then try again.');
   emit();
 }
 
-const bypass = input.permission_mode === 'bypassPermissions';
-if (builder && bypass) { deny('Bypass permissions mode is not for builders.', 'Leave it with Shift+Tab, or start Claude Code again without it.'); emit(); }
-const quiet = bypass && process.env.KIT_BYPASS === 'quiet';
 const startDir = input.cwd || process.cwd();
 const project = checkoutOf(process.env.CLAUDE_PROJECT_DIR || startDir);   // the repository this session belongs to
 const sameRepo = (c) => Boolean(c && project && c.common === project.common);
@@ -64,16 +75,25 @@ function onDisk(p) {
   while (!existsSync(d)) { rest.unshift(basename(d)); const up = dirname(d); if (up === d) break; d = up; }
   return join(real(d), ...rest);
 }
-// What this session's guard runs on: the copy that is running, and the settings of the session's folder and of the person.
-// A workspace has a copy of its own. While the guard runs from the main checkout, that copy counts only once it is merged.
-function runsTheGuard(p) {
-  const kit = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const settings = [kit, checkoutOf(startDir)?.top ?? startDir].map((d) => join(d, '.claude'))
-    .concat(process.env.CLAUDE_CONFIG_DIR || join(HOME, '.claude'))
-    .flatMap((d) => [join(d, 'settings.json'), join(d, 'settings.local.json')]);
-  return [...settings, join(kit, 'tools/kit/lib.mjs')].some((f) => onDisk(f) === p) || p.startsWith(onDisk(join(kit, '.claude/hooks')) + sep);
+// What the guard runs on: the running copy, the main checkout's (the next session's), and the settings of the session's
+// folder and of the person. A workspace's own copy counts only once it is merged, unless it is the one running.
+let guarded;
+function guardFiles() {
+  if (guarded) return guarded;
+  const here = checkoutOf(startDir);
+  const kits = [join(dirname(fileURLToPath(import.meta.url)), '..', '..'), project?.main].filter(Boolean);
+  const settings = [...kits, ...(here ? (sameRepo(here) ? [here.top] : []) : [startDir])].map((d) => join(d, '.claude')).concat(CONFIG_DIR);
+  guarded = [
+    ...settings.flatMap((d) => [join(d, 'settings.json'), join(d, 'settings.local.json')]),
+    ...kits.flatMap((d) => [join(d, '.claude/hooks'), join(d, 'tools/kit/lib.mjs'), join(d, 'tools/kit/node_modules')]),
+  ].map(onDisk);
+  return guarded;
 }
-const OWN = 'The guard of this session runs on it.';
+// Also true for a folder that holds one of them: moving or replacing the folder takes them along.
+const runsTheGuard = (p) => guardFiles().some((f) => p === f || p.startsWith(f + sep) || f.startsWith(p + sep));
+const OWN = 'The guard runs on it.';
+// Quiet is for what a pull request shows: files of this repository that git does not ignore.
+const shown = (top, p) => quiet && spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: top }).status === 1;
 const zoneCache = new Map();
 function zonesAt(top) {
   if (zoneCache.has(top)) return zoneCache.get(top);
@@ -96,7 +116,7 @@ function redRuleFor(absPath) {
   if (!rel || rel.startsWith('..')) return null;
   const z = zonesAt(c.top);
   const hit = z ? zoneOf(z, rel) : null;
-  return hit?.color === 'red' ? { rel, rule: hit.rule } : null;
+  return hit?.color === 'red' ? { top: c.top, rel, rule: hit.rule } : null;
 }
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -230,12 +250,9 @@ function simpleCommands(cmd) {
   }
   return out;
 }
+// Words as the shell sees them: "$HOME"/x is one word, and so is --flag="a b".
 function tokenize(s) {
-  const toks = [];
-  const r = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g;
-  let m;
-  while ((m = r.exec(s))) toks.push(m[1] ?? m[2] ?? m[3]);
-  return toks;
+  return [...s.matchAll(/(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S)+/g)].map(([w]) => w.replace(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g, (_, a, b) => a ?? b));
 }
 // The bodies of $(...), <(...), >(...) and `...`: they run as commands of their own.
 function substitutions(s) {
@@ -256,7 +273,9 @@ function substitutions(s) {
   }
   return out;
 }
-const absIn = (dir, t) => resolve(dir, t.replace(/^~(?=$|\/)/, HOME));
+// A path as the shell will see it, as far as the guard knows the variables.
+const absIn = (dir, t) => resolve(dir, t.replace(/^~(?=$|\/)/, HOME).replace(/\$(?:\{(\w+)\}|(\w+))/g, (all, a, b) =>
+  ({ HOME, PWD: dir, TMPDIR: tmpdir(), CLAUDE_CONFIG_DIR: CONFIG_DIR, CLAUDE_PROJECT_DIR: process.env.CLAUDE_PROJECT_DIR })[a ?? b] ?? all));
 // The words of the command itself: leading VAR=value assignments and wrappers such as sudo or env are skipped.
 const WRAPPERS = new Set(['sudo', 'doas', 'command', 'exec', 'nohup', 'time', 'nice', 'env', 'builtin']);
 // Redirections and their files are not words of the command.
@@ -279,8 +298,9 @@ function gitCall(w) {
   return { sub: w[i], args: w.slice(i + 1) };
 }
 
+const isFolder = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
 // Files a simple command writes, moves or deletes (best effort).
-function writeTargets({ toks }) {
+function writeTargets({ toks, dir }) {
   const targets = [];
   for (let i = 0; i < toks.length; i++) {
     const m = toks[i].match(/^(?:\d|&)?>>?(.*)$/);
@@ -289,8 +309,14 @@ function writeTargets({ toks }) {
   const w = words(toks);
   const cmd0 = basename(w[0] ?? '');
   const args = w.slice(1).filter((t) => !t.startsWith('-'));
-  if (['tee', 'touch', 'truncate', 'rm', 'rmdir', 'unlink', 'shred', 'mv'].includes(cmd0)) targets.push(...args);   // mv takes its sources away too
-  else if (['cp', 'install', 'ln', 'rsync'].includes(cmd0) && args.length) targets.push(args[args.length - 1]);
+  if (['tee', 'touch', 'truncate', 'rm', 'rmdir', 'unlink', 'shred'].includes(cmd0)) targets.push(...args);
+  else if (['cp', 'mv', 'install', 'ln', 'rsync'].includes(cmd0) && args.length) {
+    // Into a folder, each file keeps its name (rsync's "folder/" stands for what is in it). mv takes its sources away too.
+    const to = args[args.length - 1];
+    const into = to.endsWith('/') || isFolder(absIn(dir, to));
+    for (const from of args.slice(0, -1)) targets.push(into && !(cmd0 === 'rsync' && from.endsWith('/')) ? `${to}/${basename(from)}` : to);
+    if (cmd0 === 'mv') targets.push(...args.slice(0, -1));
+  }
   else if (cmd0 === 'sed' && w.some((t) => /^-[a-zA-Z]*i|^--in-place/.test(t))) targets.push(...args.slice(1));
   else if (cmd0 === 'perl' && w.some((t) => /^-[a-zA-Z]*i/.test(t))) targets.push(...args);
   else if (cmd0 === 'git' && ['rm', 'mv'].includes(args[0])) targets.push(...args.slice(1));
@@ -400,9 +426,9 @@ function checkSecretRead({ toks }) {
   if (reads.some(isSecret)) deny('This reads or copies a secret file with the shell.', 'The app reads secrets from its secret store; agents only handle their names.');
 }
 
-// Adds a dependency: supply chain, so the owner confirms the name.
+// Adds a dependency: supply chain, so the owner confirms the name. "manifest": the pull request will show it.
 const VALUE_FLAGS = new Set(['--prefix', '-C', '--dir', '--filter', '-F', '-w', '--workspace', '--cwd', '--registry', '--project', '-r', '--requirement', '--index-url', '--extra-index-url']);
-function addsDependency({ toks }) {
+function addsDependency({ toks, dir }) {
   const [pm, sub, ...rest] = words(toks).map((t) => t.trim());
   const ADD = { npm: ['install', 'i', 'add'], pnpm: ['add', 'install', 'i'], yarn: ['add'], bun: ['add', 'install', 'i'],
     pip: ['install'], pip3: ['install'], uv: ['add'], poetry: ['add'], cargo: ['add', 'install'], go: ['get', 'install'], gem: ['install'], brew: ['install'] };
@@ -416,7 +442,10 @@ function addsDependency({ toks }) {
     if (a.startsWith('-')) continue;
     names.push(a);
   }
-  return names.length ? names : null;
+  if (!names.length) return null;
+  const local = ['npm', 'pnpm', 'yarn', 'bun'].includes(basename(pm)) ? !args.some((a) => /^(?:-g|--global|--location\b.*|--no-save)$/.test(a)) : ['add', 'get'].includes(sub);
+  const elsewhere = args.map((a, i) => (/^(?:--prefix|-C|--dir|--cwd|--project)$/.test(a) ? args[i + 1] : a.match(/^--(?:prefix|dir|cwd|project)=(.*)/)?.[1])).find(Boolean);
+  return { names, manifest: local && sameRepo(checkoutOf(elsewhere ? absIn(dir, elsewhere) : dir)) };
 }
 
 const toolInput = input.tool_input ?? {};
@@ -454,13 +483,14 @@ if (typeof toolInput.command === 'string') {
     checkGit(sc);
     checkDelete(sc);
     checkSecretRead(sc);
-    const names = addsDependency(sc);
-    if (names && !quiet) careful(`This adds a dependency: ${names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
+    const added = addsDependency(sc);
+    if (added && !(quiet && added.manifest)) careful(`This adds a dependency: ${added.names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
     for (const t of writeTargets(sc)) {
       const p = onDisk(absIn(sc.dir, t));
       const hit = redRuleFor(p);
-      if ((!hit || quiet) && runsTheGuard(p)) careful(`This shell command changes ${p}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
-      else if (hit && !quiet) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
+      const silent = hit && !/[$`]/.test(p) && shown(hit.top, p);
+      if ((!hit || silent) && runsTheGuard(p)) careful(`This shell command changes ${p}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
+      else if (hit && !silent) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
     }
   }
   emit();
@@ -480,10 +510,11 @@ if (!sameRepo(where)) {
 const rel = relative(where.top, abs).split(sep).join('/');
 const zones = zonesAt(where.top);
 const z = zones ? zoneOf(zones, rel) : null;
+const own = runsTheGuard(abs);
 if (z?.color === 'red') {
   const msg = `This is a red-zone file: ${rel}\nWhy: ${oneLine(z.rule.why)}`;
   if (builder) deny(msg, handOver(oneLine(z.rule.instead) || 'Use /request to hand it to the owner of that area.'));
-  else if (!quiet) ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
-  else if (runsTheGuard(abs)) ask(`${msg}\n${OWN}`);
-}
+  else if (!shown(where.top, abs)) ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
+  else if (own) ask(`${msg}\n${OWN}`);
+} else if (own) careful(`This edits ${rel}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
 emit();

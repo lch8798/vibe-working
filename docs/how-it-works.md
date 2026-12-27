@@ -34,11 +34,17 @@ shell commands that skills run while they load.
 
 It is best effort: a determined person or a clever enough command can get past a hook. That is why the real locks are on GitHub.
 
-Bypass permissions mode does not change what the guard does for an owner, and a builder is refused in it. An owner who
-does not want to be asked there says so in their own Claude Code settings (`~/.claude/settings.json`, or
-`.claude/settings.local.json` for one repository, which stays out of git): `"env": { "KIT_BYPASS": "quiet" }`. Then, in
-that mode only, the guard is silent about red files and new packages, which the pull request shows anyway. It still asks
-before something that cannot be brought back, and before an edit of the settings and hooks it runs on.
+**Bypass permissions mode is off** until a person chooses it for themselves: the guard refuses every prompt, command and
+edit in it, and says how to choose. The choice is a line in your own Claude Code settings (`~/.claude/settings.json`),
+and a builder does not have it:
+
+| `"env": { "KIT_BYPASS": ... }` | In bypass permissions mode |
+| --- | --- |
+| not set | Nothing runs |
+| `"ask"` | The guard denies and asks as in the table above. Claude Code's own questions are gone |
+| `"quiet"` | It also stops asking about red files and new packages the pull request will show. It still asks before something that cannot be brought back, and before a change of the settings and hooks it runs on |
+
+The guard asks before an agent changes those settings, so the choice stays yours.
 
 **Workspaces** (`tools/kit/ws.mjs`) are git worktrees with a label: one per change, next to your repository
 (`../<repo>.worktrees/<name>`). Creating one checks free disk space and the number of open workspaces, assigns a port

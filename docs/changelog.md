@@ -5,26 +5,27 @@ no later changes by itself: compare this page with
 [the template's own](https://github.com/lch8798/vibe-working/blob/main/docs/changelog.md) and bring over the changes
 you want. Each entry names the files it touched.
 
-## 2026-12-28: bypass permissions mode is each person's choice
+## 2026-12-28: an owner can choose bypass permissions mode
 
-`.claude/settings.json` turned bypass permissions mode off for everyone who opened the repository, and Claude Code lets
-nobody turn it back on from their own settings, the owner included. The owner of this template decided that the mode
-belongs to the person, so the line is gone. What takes its place:
+`.claude/settings.json` turned bypass permissions mode off for everyone, and Claude Code lets nobody turn it back on from
+their own settings, the owner included. Now the guard keeps it off: in that mode it refuses every prompt, command and
+edit. An owner can choose the mode with `KIT_BYPASS` in their own Claude Code settings, and with it whether the guard still asks
+about red files ([how-it-works.md](how-it-works.md#on-your-machine)). A builder is refused whatever is set. The gate judges
+a pull request as before.
 
-- **Builders**: the guard refuses to work in bypass permissions mode when `KIT_ROLE=builder`, whatever the settings say.
-  `machine/claude/managed-settings.builder.json` turns the mode off on a builder's computer as well, but nothing had
-  anyone install that file. `setup.sh --builder` now stops until it is installed, and prints the command that does it. Run
-  it on each builder's computer before you bring this change over.
-- **Owners**: the guard asks in that mode as in every other. An owner who does not want that sets `KIT_BYPASS=quiet` in
-  their own settings ([how-it-works.md](how-it-works.md#on-your-machine)): then, in that mode only, it is silent about red
-  files and new packages, which the pull request shows anyway.
-- **In every mode** the guard now asks before an edit of your own Claude Code settings, because that is where this choice is.
+The guard also got better at noticing, in every mode:
 
-What the guard denies stays denied, and the gate judges a pull request as before.
+- It asks before a change of what it runs on: the main checkout's hooks and settings, and your own Claude Code settings.
+- A file copied or moved into a folder is judged by where it lands (`cp 0001.sql db/`), and `"$HOME"` and `"$PWD"` in a path are
+  read as the shell reads them.
 
-Files: `.claude/settings.json`, `.claude/hooks/guard.mjs`, `.claude/hooks/session-start.mjs` and their tests,
-`machine/claude/builder-lock.mjs` and its test, `machine/mac/setup.sh`, `machine/linux/setup.sh`, `machine/README.md`,
-`README.md`, and in `docs/`: `how-it-works.md`, `limits.md`, `machines.md`, `workflow.md`.
+On a builder's computer, `machine/claude/managed-settings.builder.json` keeps the mode off as well, but nothing had anyone
+install it. `setup.sh --builder` now stops until it is installed, and prints the command that does it. `machine/claude/` is red.
+
+Files: `.claude/settings.json`, `.claude/hooks/guard.mjs`, `.claude/hooks/session-start.mjs` and their tests, `zones.yaml`,
+`.github/CODEOWNERS` (regenerate it), `machine/claude/builder-lock.mjs` and its test, `machine/mac/setup.sh`,
+`machine/linux/setup.sh`, `machine/README.md`, `README.md`, and in `docs/`: `how-it-works.md`, `limits.md`, `machines.md`,
+`workflow.md`.
 
 ## 2026-12-20: decide AI review before main is protected
 

@@ -6,10 +6,10 @@ What this kit does not do, so you do not rely on it for that.
   a script that runs other commands, or a tool that is not a shell command can get past it. It exists to stop honest
   mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
   workflows.
-- **In bypass permissions mode only the deny list and the guard are left.** What they deny stays blocked, and a builder is
-  refused. The guard asks an owner as in any other mode, but Claude Code does not promise that a hook's question appears
-  there, so commit before work that could be lost. An owner who set `KIT_BYPASS=quiet` is not asked about red files and
-  new packages: read them in the pull request, and know that a package's install scripts run at once.
+- **If you choose bypass permissions mode, only the deny list and the guard are left** ([how-it-works.md](how-it-works.md#on-your-machine)).
+  What they deny stays blocked, but Claude Code does not promise that a hook's question appears in that mode, so commit
+  before work that could be lost. With `KIT_BYPASS=quiet` you read red files and new packages in the pull request, after a
+  package's install scripts have run.
 - **Solo mode is weaker.** The agent acts with your token: it could change workflows or settings, and GitHub cannot require
   an approval from you on your own pull requests. Use a bot account when anyone else's money or data is involved.
 - **Private repositories on GitHub Free** get no rulesets, code owners or environment branch rules. The gate reports

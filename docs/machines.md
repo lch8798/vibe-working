@@ -27,9 +27,10 @@ bash ~/code/<your-repo>/machine/mac/setup.sh --builder      # on Linux or WSL: m
 ```
 
 The script stops until the lock is installed and prints the command for it, which needs an administrator. The lock is a
-file of its own (`managed-settings.d/50-kit-builder.json`), so managed settings your organization already has stay, and
-both apply. To see it, type `/status` in Claude Code: "Setting sources" lists the managed settings. After an update of
-the kit, run the setup again: it says when the lock is from another version.
+file of its own (`managed-settings.d/50-kit-builder.json`), so other managed settings files on that computer stay, and
+both apply. To see it, type `/status` in Claude Code: "Setting sources" lists the managed settings. If your organization
+sends Claude Code settings from its console or a device manager, Claude Code uses those and may skip files: put the same
+settings there. After an update of the kit, run the setup again: it says when the lock is from another version.
 
 ## An always-on host
 
