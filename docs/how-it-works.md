@@ -27,14 +27,12 @@ commands that skills run while they load.
 
 | It sees | It does |
 | --- | --- |
-| Commands nobody should let an agent run, in the forms people write them: force pushes, pushes to main, merging or approving pull requests, production deploy CLIs, database resets, `curl ... \| sh`, reading `.env` or SSH keys, printing the whole environment | Denies them, for everyone, with what to do instead |
+| Commands nobody should let an agent run: force pushes, pushes to main, merging or approving pull requests, production deploy CLIs, database resets, `curl ... \| sh`, reading `.env` or SSH keys, printing the whole environment | Denies them, for everyone, with what to do instead |
 | Commands that can lose work: `git reset --hard`, deleting folders git cannot bring back, adding a dependency, `sudo` | Asks the owner. Denies a builder |
 | An edit of a red-zone file (zones.yaml) | Asks the owner. Denies a builder, who hands it over with `/request` |
-| A command it cannot read to the end, or an error of its own | Asks the owner. Denies a builder |
+| Anything it cannot parse, or an error of its own | Asks. Never passes silently |
 
-It judges the words of each command, in the folder it runs in: a search for `git push --force`, or a message about it, is not
-taken for one. It is best effort: it does not see what a script or a program does, and a determined person or a clever enough
-command can get past a hook. That is why the real locks are on GitHub ([limits.md](limits.md)).
+It is best effort: a determined person or a clever enough command can get past a hook. That is why the real locks are on GitHub.
 
 **Bypass permissions mode is off** until a person chooses it for themselves: the guard refuses every prompt and every tool in
 it, and says how to choose. The choice is a line in your own Claude Code settings (`~/.claude/settings.json`), and a builder
@@ -42,12 +40,12 @@ does not have it:
 
 | `"env": { "KIT_BYPASS": ... }` | In bypass permissions mode |
 | --- | --- |
-| not set | It is refused, as above |
+| not set | Nothing runs |
 | `"ask"` | The guard denies and asks as in the table above. Claude Code's own questions are gone |
-| `"quiet"` | It also stops asking about red files and new packages the pull request will show. It still asks about the commands above that can lose work, and before a change of the settings and hooks it runs on |
+| `"quiet"` | It also stops asking about red files and new packages the pull request will show. It still asks before something that cannot be brought back, and before a change of the settings and hooks it runs on |
 
-The guard asks before an agent changes those settings, and denies a command that sets `KIT_BYPASS` itself. What it denies stays
-denied in that mode. Why an owner may choose it: [ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md).
+The guard asks before an agent changes those settings, so the choice stays yours. What it denies stays denied in that mode.
+Why an owner may choose it: [ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md).
 
 **Workspaces** (`tools/kit/ws.mjs`) are git worktrees with a label: one per change, next to your repository
 (`../<repo>.worktrees/<name>`). Creating one checks free disk space and the number of open workspaces, assigns a port

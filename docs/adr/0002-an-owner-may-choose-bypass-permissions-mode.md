@@ -21,13 +21,15 @@ and merges them. The owner wants to decide on their own computer how often Claud
 ## Decision Outcome
 
 Chosen option: the guard refuses the mode until an owner chooses it. It stays off for everyone who does nothing, a builder
-cannot choose it, the guard denies a command that would choose it for someone, and the owner can.
+cannot choose it, and the guard asks before an agent changes the settings where the choice is made.
 
 ### Consequences
 
 * Good, because the deny list and what the guard denies hold in the mode too. Claude Code's documentation says both:
   [deny rules](https://code.claude.com/docs/en/permission-modes) block in every mode, and so does the
   [denial of a hook](https://code.claude.com/docs/en/hooks-guide).
+* Good, because a guard that cannot run refuses, too. Its hooks have `"onFailure": "block"`: Claude Code then refuses the
+  prompt or the tool when the guard fails or does not answer in time. That takes Claude Code 2.1.295; the kit asks for 2.1.341.
 * Good, because nothing changes on GitHub: the gate judges the pull request as before, and a person merges.
 * Good, because a builder's computer keeps Claude Code's own lock. `setup.sh --builder` does not finish without it.
 * Bad, because an owner who chooses the mode loses Claude Code's own questions. The guard's are left: before a command that
@@ -40,8 +42,9 @@ cannot choose it, the guard denies a command that would choose it for someone, a
 ### Confirmation
 
 `tools/kit/test/guard.test.mjs` gives the guard prompts, commands, edits and other tools in the mode: without a choice, with
-each choice, and as a builder. Everything it denies in other modes it denies there. `machine/test/builder-lock.test.mjs`
-checks the lock on a builder's computer.
+each choice, and as a builder. Everything it denies in other modes it denies there. The test also takes away a file it needs,
+and checks that its hooks cover every prompt and every tool and do not fail open. `machine/test/builder-lock.test.mjs` checks
+the lock on a builder's computer.
 
 What Claude Code makes of the guard's answer only a person can see: with `"ask"`, have Claude edit a red file in the mode, and
 the question has to appear. The owner saw it in December 2026, for an edit of `tools/kit/zones.mjs`.
