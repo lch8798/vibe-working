@@ -10,7 +10,8 @@ What this kit does not do, so you do not rely on it for that.
   ([how](how-it-works.md#on-your-machine), [why](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). What they deny
   stays blocked, in every mode. The guard's questions appear in that mode today, but Claude Code's documentation promises only
   the denials, so commit before work that could be lost. With `KIT_BYPASS=quiet` you read red files and new packages in the
-  pull request, after a package's install scripts have run.
+  pull request, after a package's install scripts have run. A workspace's own hooks and `zones.yaml` are among them, and a
+  session that you start in that workspace runs with them before the merge.
 - **Solo mode is weaker.** The agent acts with your token: it could change workflows or settings, and GitHub cannot require
   an approval from you on your own pull requests. Use a bot account when anyone else's money or data is involved.
 - **Private repositories on GitHub Free** get no rulesets, code owners or environment branch rules. The gate reports

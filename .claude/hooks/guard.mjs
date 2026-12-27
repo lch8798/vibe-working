@@ -79,7 +79,7 @@ function onDisk(p) {
   return join(real(d), ...rest);
 }
 // What the guard runs on: the running copy, the main checkout's (the next session's), and the settings of the session's
-// folder and of the person. A workspace's own copy counts only once it is merged, unless it is the one running.
+// folder and of the person. The copy in another workspace is for its pull request to show.
 let guarded;
 function guardFiles() {
   if (guarded) return guarded;
@@ -150,8 +150,9 @@ const DENY = [
     'This changes repository settings, secrets or releases.', 'A person does it in the GitHub settings (see docs/github-setup.md).'],
   [re(GH + String.raw`auth\s+(?:login|logout|switch|refresh|token|setup-git)\b|` + GH + String.raw`auth\s+status\b[^;&|]*(?:\s-t\b|--show-token)|\b(?:GH_CONFIG_DIR|GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN)=`),
     "This changes or shows this machine's GitHub sign-in.", 'A person signs in (docs/github-setup.md).'],
-  [/--dangerously-skip-permissions|--allow-dangerously-skip-permissions|--permission-mode[=\s]+bypassPermissions|"defaultMode"\s*:\s*"bypassPermissions"/,
+  [/--dangerously-skip-permissions|--allow-dangerously-skip-permissions|--permission-mode[=\s]+["']?bypassPermissions|"defaultMode"\s*:\s*"bypassPermissions"/,
     'This turns permission checks off.', 'Run it in a normal permission mode.'],
+  [/\bKIT_BYPASS=["']?(?:ask|quiet)\b/, 'This chooses bypass permissions mode for a person.', 'They add the line to their own Claude Code settings themselves (docs/how-it-works.md).'],
   [/\b(?:terraform|tofu|terragrunt)\s+(?:apply|destroy|import|taint|untaint|state\s+(?:rm|mv|push|replace-provider))\b|\bpulumi\s+(?:up|destroy|stack\s+rm)\b|\bcdk\s+(?:deploy|destroy)\b|\bsst\s+(?:deploy|remove)\b|\b(?:serverless|sls)\s+(?:deploy|remove)\b/,
     'This changes infrastructure directly.', 'Change the infrastructure code only; the pipeline on main applies it.'],
   [/\baws\s+cloudformation\s+(?:deploy|create-stack|update-stack|delete-stack|execute-change-set)\b|\baws\s+[\w-]+\s+(?:delete|terminate|remove|detach|deregister|revoke|disable|put-bucket-policy|update-function-code|modify)[\w-]*|\baws\s+s3\s+(?:rm|rb|mv)\b|\baws\s+s3\s+sync\b[^;&|]*--delete/,
@@ -248,14 +249,18 @@ function simpleCommands(cmd) {
   let dir = startDir;
   for (const part of parts) {
     const toks = tokenize(part);
-    if (toks[0] === 'cd' && toks[1]) { dir = resolve(dir, toks[1].replace(/^~(?=$|\/)/, HOME)); continue; }
+    if (toks[0] === 'cd' && toks[1]) { dir = absIn(dir, toks[1]); continue; }
     if (toks.length) out.push({ toks, dir, text: part });
   }
   return out;
 }
-// Words as the shell sees them: "$HOME"/x is one word, and so is --flag="a b".
+// Words as the shell sees them: "$HOME"/x is one word, and so is --flag="a b". A redirection starts a word, however close it
+// stands to the one before ('{}'>file), and "&" and ")" end one.
+const QUOTED = String.raw`"(?:[^"\\]|\\[^])*"|'[^']*'|\\[^]`;
+const PIECE = String.raw`(?:${QUOTED}|\$\((?:[^()"'\\]|${QUOTED})*\)|[^\s<>&)])`;
+const WORD = re(String.raw`(?:\d|&)?[<>]+&?${PIECE}*|${PIECE}+`, 'g');
 function tokenize(s) {
-  return [...s.matchAll(/(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S)+/g)].map(([w]) => w.replace(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g, (_, a, b) => a ?? b));
+  return (s.match(WORD) ?? []).map((w) => w.replace(/"((?:[^"\\]|\\[^])*)"|'([^']*)'|\\[^]/g, (all, a, b) => a ?? b ?? all));
 }
 // The bodies of $(...), <(...), >(...) and `...`: they run as commands of their own.
 function substitutions(s) {
@@ -314,10 +319,15 @@ function writeTargets({ toks, dir }) {
   const args = w.slice(1).filter((t) => !t.startsWith('-'));
   if (['tee', 'touch', 'truncate', 'rm', 'rmdir', 'unlink', 'shred'].includes(cmd0)) targets.push(...args);
   else if (['cp', 'mv', 'install', 'ln', 'rsync'].includes(cmd0) && args.length) {
-    // Into a folder, each file keeps its name (rsync's "folder/" stands for what is in it). mv takes its sources away too.
+    // Into a folder, each file keeps its name. "folder/" stands for what is in it (rsync, and cp on a Mac), and a pattern for
+    // any name. mv takes its sources away too.
     const to = args[args.length - 1];
     const into = to.endsWith('/') || isFolder(absIn(dir, to));
-    for (const from of args.slice(0, -1)) targets.push(into && !(cmd0 === 'rsync' && from.endsWith('/')) ? `${to}/${basename(from)}` : to);
+    for (const from of args.slice(0, -1)) {
+      targets.push(into && !(cmd0 === 'rsync' && from.endsWith('/')) ? `${to}/${basename(from)}` : to);
+      if (into && from.endsWith('/')) targets.push(to);
+      if (into && /[*?[{]/.test(from)) targets.push(...guardFiles().filter((f) => dirname(f) === onDisk(absIn(dir, to))));
+    }
     if (cmd0 === 'mv') targets.push(...args.slice(0, -1));
   }
   else if (cmd0 === 'sed' && w.some((t) => /^-[a-zA-Z]*i|^--in-place/.test(t))) targets.push(...args.slice(1));
@@ -331,6 +341,8 @@ function writeTargets({ toks, dir }) {
 // Anything else (untracked or ignored files, uncommitted changes, folders elsewhere) is careful: it may be paid-for output.
 const REBUILD_FILE = /\.(?:log|tmp|pyc|tsbuildinfo)$|^(?:\.DS_Store|Thumbs\.db)$/;
 const WIDE = /^(?:\/|\/\*|~|~\/|~\/\*|\$HOME|\$\{HOME\}|\$HOME\/\*?|\$\{HOME\}\/\*?|\*|\.|\.\/|\.\/\*|\.\.|\.\.\/|\.\.\/\*)$/;
+// Nothing but variables, and then "/" or "*": with an empty DIR, $DIR/* is /*.
+const WIDE_IF_EMPTY = /^(?=.*[/*]$)(?:(?:\$\w+|\$\{\w+\}|\$\([^()]*\)|`[^`]*`)\/?)+\*?$/;
 function checkDelete({ toks, dir }) {
   const w = words(toks);
   if (basename(w[0] ?? '') !== 'rm') return;
@@ -340,6 +352,7 @@ function checkDelete({ toks, dir }) {
   const targets = args.filter((t, i) => (end >= 0 && i > end) || (!t.startsWith('-') && (end < 0 || i < end)));
   for (const t of targets) {
     if (recursive && WIDE.test(t)) { deny('This deletes everything under a wide path.', 'Name each thing to delete.'); continue; }
+    if (recursive && WIDE_IF_EMPTY.test(t)) { deny(`If the variable is empty, this deletes far too much: ${t}`, 'Write the path, or "${NAME:?}", which stops the command when NAME is empty.'); continue; }
     if (t.includes('..') || /[$`*?[]/.test(t)) { careful(`The target of this delete is only known when it runs: ${t}`, 'Write the actual path.'); continue; }
     const abs = onDisk(absIn(dir, t));
     if (abs.split(sep).some((seg) => REBUILD.has(seg)) || REBUILD_FILE.test(basename(abs))) continue;
@@ -391,7 +404,7 @@ function checkGit({ toks, dir }) {
   if (g.sub === 'checkout') {
     const valued = new Set(['-b', '-B', '--orphan', '--conflict', '-t', '--track']);
     const names = g.args.filter((a, i) => !a.startsWith('-') && !valued.has(g.args[i - 1]));
-    if (names.length >= 2) careful('This git command overwrites files with another version and throws away their changes.', 'Check that nothing is lost; commit first if needed.');
+    if (names.length >= 2 || names[0] === '.') careful('This git command overwrites files with another version and throws away their changes.', 'Check that nothing is lost; commit first if needed.');
   }
 }
 

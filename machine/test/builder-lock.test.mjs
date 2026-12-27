@@ -53,6 +53,6 @@ test('setup.sh: --builder checks the lock, and a misspelled option stops before 
     assert.equal(r.status, 1, os);
     assert.equal(r.stdout, '', os);
     assert.match(r.stderr, /--builder/, os);
-    assert.match(readFileSync(file, 'utf8'), /if \[ -n "\$BUILDER" \]; then\n.*\n {2}node "\$HERE\/claude\/builder-lock\.mjs"\nfi/, os);
+    assert.match(readFileSync(file, 'utf8'), /--builder\) BUILDER=yes ;;[^]*if \[ -n "\$BUILDER" \]; then\n.*\n {2}node "\$HERE\/claude\/builder-lock\.mjs"\nfi/, os);
   }
 });

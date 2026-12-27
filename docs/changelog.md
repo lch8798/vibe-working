@@ -12,22 +12,27 @@ their own settings, the owner included. Now the guard keeps it off: in that mode
 that it runs before every tool, which takes a few hundredths of a second. An owner can choose the mode with `KIT_BYPASS` in
 their own Claude Code settings, and with it whether the guard still asks about red files
 ([how-it-works.md](how-it-works.md#on-your-machine), and the reasons in
-[ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). A builder is refused whatever is set. The gate judges a
-pull request as before.
+[ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). The gate judges a pull request as before.
+
+A builder is refused whatever is set. The guard knows them by `KIT_ROLE`, which comes with
+`machine/claude/managed-settings.builder.json`, and nothing had anyone install that file. `setup.sh --builder` now stops until
+it is there, and prints the command that installs it. **Run it on every builder's computer before you bring this change over**:
+the line that goes away held them back, too. `machine/claude/` is red.
 
 The guard also got better at noticing, in every mode:
 
 - It asks before a change of what it runs on: the main checkout's hooks and settings, and your own Claude Code settings.
 - A file copied or moved into a folder is judged by where it lands (`cp 0001.sql db/`), and `"$HOME"` and `"$PWD"` in a path are
   read as the shell reads them.
-
-On a builder's computer, `machine/claude/managed-settings.builder.json` keeps the mode off as well, but nothing had anyone
-install it. `setup.sh --builder` now stops until it is installed, and prints the command that does it. `machine/claude/` is red.
+- It refuses `rm -rf $DIR/*`, not only `rm -rf "$DIR"/*`: with an empty `DIR` both delete everything there is. It asks about
+  `rm -rf "${DIR:?}"/*`, which stops by itself then.
+- It refuses a command that chooses bypass permissions mode for a person, and it also runs for people who turned hooks off in
+  their own settings.
 
 Files: `.claude/settings.json`, `.claude/hooks/guard.mjs`, `.claude/hooks/session-start.mjs` and their tests, `zones.yaml`,
 `.github/CODEOWNERS` (regenerate it), `machine/claude/builder-lock.mjs` and its test, `machine/mac/setup.sh`,
-`machine/linux/setup.sh`, `machine/README.md`, `README.md`, `README.ko.md`, and in `docs/`: `how-it-works.md`, `limits.md`,
-`machines.md`, `workflow.md` and `adr/0002-an-owner-may-choose-bypass-permissions-mode.md`.
+`machine/linux/setup.sh`, `machine/README.md`, `README.md`, and in `docs/`: `how-it-works.md`, `limits.md`, `machines.md`,
+`workflow.md`, `zones.md` and `adr/0002-an-owner-may-choose-bypass-permissions-mode.md`.
 
 ## 2026-12-20: decide AI review before main is protected
 
