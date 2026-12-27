@@ -143,7 +143,8 @@ if (cmd === 'new') {
   if (base !== cfg.base) say(`${cfg.base} was not found; starting from ${base}.`);
   const branch = cfg.branchPrefix + name;
   const exists = git(main, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`);
-  const add = spawnSync('git', ['-C', main, 'worktree', 'add', ...(exists ? [ws, branch] : ['-b', branch, ws, base])], { stdio: ['ignore', 2, 2] });
+  // --no-track: git would make origin/main the new branch's upstream, then refuse a plain push and suggest HEAD:main.
+  const add = spawnSync('git', ['-C', main, 'worktree', 'add', ...(exists ? [ws, branch] : ['--no-track', '-b', branch, ws, base])], { stdio: ['ignore', 2, 2] });
   if (add.status !== 0) fail('Could not create the worktree.');
   const excl = join(common, 'info', 'exclude');   // so the label never shows up as an uncommitted change
   mkdirSync(dirname(excl), { recursive: true });
