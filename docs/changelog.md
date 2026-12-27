@@ -34,7 +34,7 @@ install it. `setup.sh --builder` now stops until it is installed, and prints the
 Files: `.claude/settings.json`, `guard.mjs`, `shell.mjs` and `session-start.mjs` in `.claude/hooks/` and their tests, `zones.yaml`,
 `.github/CODEOWNERS` (regenerate it), `machine/claude/builder-lock.mjs` and its test, `machine/mac/setup.sh`,
 `machine/linux/setup.sh`, `machine/README.md`, `README.md`, `README.ko.md`, and in `docs/`: `how-it-works.md`, `limits.md`,
-`machines.md`, `workflow.md`.
+`machines.md`, `workflow.md` and the decision, `adr/0002-an-owner-may-choose-bypass-permissions-mode.md`.
 
 ## 2026-12-20: decide AI review before main is protected
 

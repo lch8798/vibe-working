@@ -46,7 +46,8 @@ and a builder does not have it:
 | `"ask"` | The guard denies and asks as in the table above. Claude Code's own questions are gone |
 | `"quiet"` | It also stops asking about red files and new packages the pull request will show. It still asks about the commands above that can lose work, and before a change of the settings and hooks it runs on |
 
-The guard asks before an agent changes those settings, and denies a command that sets `KIT_BYPASS` itself.
+The guard asks before an agent changes those settings, and denies a command that sets `KIT_BYPASS` itself. What it denies stays
+denied in that mode. Why an owner may choose it: [ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md).
 
 **Workspaces** (`tools/kit/ws.mjs`) are git worktrees with a label: one per change, next to your repository
 (`../<repo>.worktrees/<name>`). Creating one checks free disk space and the number of open workspaces, assigns a port
