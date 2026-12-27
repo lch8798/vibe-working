@@ -4,9 +4,10 @@
 // - Denies, for everyone, commands that cannot be undone or that only a person should run
 //   (force push, push to main, merging PRs, production deploy CLIs, DB resets, reading secrets, dumping the environment).
 // - "Careful" commands and edits of red files in zones.yaml: a builder (KIT_ROLE=builder) is denied, the owner is asked.
-// - An owner in bypass permissions mode has said not to be asked. There the guard is silent about what the pull request
-//   shows anyway (red files, new packages). It still asks before something that cannot be brought back, and before an edit
-//   of what this session's guard runs on. What it denies stays denied.
+// - Bypass permissions mode is refused to a builder, and changes nothing for the owner. An owner who does not want to be
+//   asked there sets KIT_BYPASS=quiet in their own Claude Code settings: then the guard is silent, in that mode only, about
+//   what the pull request shows anyway (red files, new packages). It still asks before something that cannot be brought
+//   back, and before an edit of what this session's guard runs on, those settings included. What it denies stays denied.
 //
 // The command categories follow gstack's `careful` list (MIT, Copyright (c) 2026 Garry Tan), rewritten for this kit.
 // A hook is best effort, not a security boundary: the real locks are on the server (the gate, rulesets, token scopes).
@@ -49,7 +50,9 @@ if (spawnSync('git', ['--version']).status !== 0) {
   emit();
 }
 
-const bypass = !builder && input.permission_mode === 'bypassPermissions';
+const bypass = input.permission_mode === 'bypassPermissions';
+if (builder && bypass) { deny('Bypass permissions mode is not for builders.', 'Leave it with Shift+Tab, or start Claude Code again without it.'); emit(); }
+const quiet = bypass && process.env.KIT_BYPASS === 'quiet';
 const startDir = input.cwd || process.cwd();
 const project = checkoutOf(process.env.CLAUDE_PROJECT_DIR || startDir);   // the repository this session belongs to
 const sameRepo = (c) => Boolean(c && project && c.common === project.common);
@@ -452,12 +455,12 @@ if (typeof toolInput.command === 'string') {
     checkDelete(sc);
     checkSecretRead(sc);
     const names = addsDependency(sc);
-    if (names && !bypass) careful(`This adds a dependency: ${names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
+    if (names && !quiet) careful(`This adds a dependency: ${names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
     for (const t of writeTargets(sc)) {
       const p = onDisk(absIn(sc.dir, t));
       const hit = redRuleFor(p);
-      if ((!hit || bypass) && runsTheGuard(p)) careful(`This shell command changes ${p}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
-      else if (hit && !bypass) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
+      if ((!hit || quiet) && runsTheGuard(p)) careful(`This shell command changes ${p}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
+      else if (hit && !quiet) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
     }
   }
   emit();
@@ -480,7 +483,7 @@ const z = zones ? zoneOf(zones, rel) : null;
 if (z?.color === 'red') {
   const msg = `This is a red-zone file: ${rel}\nWhy: ${oneLine(z.rule.why)}`;
   if (builder) deny(msg, handOver(oneLine(z.rule.instead) || 'Use /request to hand it to the owner of that area.'));
-  else if (!bypass) ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
+  else if (!quiet) ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
   else if (runsTheGuard(abs)) ask(`${msg}\n${OWN}`);
 }
 emit();

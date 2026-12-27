@@ -5,7 +5,7 @@ AI reviewer all read it, so one file decides what an agent may change on its own
 
 | Zone | What lives there | On your machine | On a pull request |
 | --- | --- | --- | --- |
-| **Red** | Money, stored data, permissions, production and infrastructure, dependencies, and the kit itself (workflows, hooks, `zones.yaml`) | The owner is asked before each edit (not in bypass permissions mode); a builder is stopped | Checks, AI review, and the owner's approval (CODEOWNERS) |
+| **Red** | Money, stored data, permissions, production and infrastructure, dependencies, and the kit itself (workflows, hooks, `zones.yaml`) | The owner is asked before each edit; a builder is stopped | Checks, AI review, and the owner's approval (CODEOWNERS) |
 | **Yellow** | Everything not listed: the app's code, agent instructions, business rules | Free | Checks and the AI review |
 | **Green** | Easy to undo: docs, product notes, flow specs and tests, examples, UI components and copy (once you name their folders) | Free | Checks only |
 

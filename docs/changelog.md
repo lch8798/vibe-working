@@ -7,23 +7,24 @@ you want. Each entry names the files it touched.
 
 ## 2026-12-28: bypass permissions mode is each person's choice
 
-`.claude/settings.json` turned bypass permissions mode off for everyone who opened the repository, the owner included.
-The owner of this template decided that the mode belongs to the person: the line is gone, and each person's own settings
-decide.
+`.claude/settings.json` turned bypass permissions mode off for everyone who opened the repository, and Claude Code lets
+nobody turn it back on from their own settings, the owner included. The owner of this template decided that the mode
+belongs to the person, so the line is gone. What takes its place:
 
-An owner who turns the mode on has said not to be asked. So there the guard no longer asks about what the pull request
-shows anyway, which is edits of red files and new packages. It still asks before something that cannot be brought back,
-and before an edit of the settings and hooks it runs on. What it denies stays denied, and a builder is denied as before.
-In every mode the guard now also asks before an edit of your own Claude Code settings (`~/.claude/settings.json`).
+- **Builders**: the guard refuses to work in bypass permissions mode when `KIT_ROLE=builder`, whatever the settings say.
+  `machine/claude/managed-settings.builder.json` turns the mode off on a builder's computer as well, but nothing had
+  anyone install that file. `setup.sh --builder` now stops until it is installed, and prints the command that does it. Run
+  it on each builder's computer before you bring this change over.
+- **Owners**: the guard asks in that mode as in every other. An owner who does not want that sets `KIT_BYPASS=quiet` in
+  their own settings ([how-it-works.md](how-it-works.md#on-your-machine)): then, in that mode only, it is silent about red
+  files and new packages, which the pull request shows anyway.
+- **In every mode** the guard now asks before an edit of your own Claude Code settings, because that is where this choice is.
 
-A builder's computer keeps the mode off through `machine/claude/managed-settings.builder.json`, but nothing had anyone
-install that file. `setup.sh --builder` now stops until it is installed, and prints the command that installs it. If
-builders work in your repository, run it on each of their computers before you bring this change over: until then, the
-line that goes away is what keeps the mode off there.
+What the guard denies stays denied, and the gate judges a pull request as before.
 
-Files: `.claude/settings.json`, `.claude/hooks/guard.mjs` and its test, `.claude/hooks/session-start.mjs`, `CLAUDE.md`,
+Files: `.claude/settings.json`, `.claude/hooks/guard.mjs`, `.claude/hooks/session-start.mjs` and their tests,
 `machine/claude/builder-lock.mjs` and its test, `machine/mac/setup.sh`, `machine/linux/setup.sh`, `machine/README.md`,
-`README.md`, `README.ko.md`, and in `docs/`: `how-it-works.md`, `limits.md`, `machines.md`, `workflow.md`, `zones.md`.
+`README.md`, and in `docs/`: `how-it-works.md`, `limits.md`, `machines.md`, `workflow.md`.
 
 ## 2026-12-20: decide AI review before main is protected
 
