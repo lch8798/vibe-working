@@ -5,8 +5,9 @@
 // - Denies, for everyone, commands that cannot be undone or that only a person should run
 //   (force push, push to main, merging PRs, production deploy CLIs, DB resets, reading secrets, dumping the environment).
 // - "Careful" commands and edits of red files in zones.yaml: a builder (KIT_ROLE=builder) is denied, the owner is asked.
-// - Bypass permissions mode is off: every prompt and every tool is refused in it. An owner can choose it for themselves
-//   in their own Claude Code settings, a builder cannot. KIT_BYPASS=ask: the guard works there as in every other mode.
+// - Bypass permissions mode is off: every prompt and every tool is refused in it. An owner can choose it in their own Claude
+//   Code settings, which also have to say that they are the owner (KIT_ROLE=owner): a builder cannot, and neither can
+//   somebody whose computer does not say who they are. KIT_BYPASS=ask: the guard works there as in every other mode.
 //   KIT_BYPASS=quiet: it is also silent about what the pull request shows anyway (red files git tracks, packages that end
 //   up in a manifest). It still asks before something that cannot be brought back, and before an edit of what the guard
 //   runs on, those settings included. What it denies stays denied.
@@ -48,11 +49,12 @@ let input = {};
 try { input = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { careful('The guard could not read its input.', 'Try again.'); emit(); }
 const CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR || join(HOME, '.claude');
 const bypass = input.permission_mode === 'bypassPermissions';
-const quiet = bypass && !builder && process.env.KIT_BYPASS === 'quiet';
-if (bypass && !quiet && (builder || process.env.KIT_BYPASS !== 'ask')) {
-  const why = builder ? 'Bypass permissions mode is not for builders.' : 'Bypass permissions mode is off in this repository until you choose it for yourself.';
-  const how = 'Leave it with Shift+Tab, or start Claude Code again without it.' + (builder ? '' : ` To choose it, a person adds
-  "env": { "KIT_BYPASS": "ask" }
+const choice = process.env.KIT_ROLE === 'owner' ? process.env.KIT_BYPASS : undefined;
+const quiet = bypass && choice === 'quiet';
+if (bypass && !quiet && choice !== 'ask') {
+  const why = builder ? 'Bypass permissions mode is not for builders.' : 'Bypass permissions mode is off in this repository until its owner chooses it for themselves.';
+  const how = 'Leave it with Shift+Tab, or start Claude Code again without it.' + (builder ? '' : ` To choose it, the owner adds
+  "env": { "KIT_ROLE": "owner", "KIT_BYPASS": "ask" }
 to ${join(CONFIG_DIR, 'settings.json')} and starts again. "quiet" instead of "ask": no questions about red files either (docs/how-it-works.md).`);
   if (input.hook_event_name === 'UserPromptSubmit') process.stdout.write(JSON.stringify({ decision: 'block', reason: `${why}\n${how}` }));
   else { deny(why, how); emit(); }
@@ -152,7 +154,7 @@ const DENY = [
     "This changes or shows this machine's GitHub sign-in.", 'A person signs in (docs/github-setup.md).'],
   [/--dangerously-skip-permissions|--allow-dangerously-skip-permissions|--permission-mode[=\s]+["']?bypassPermissions|"defaultMode"\s*:\s*"bypassPermissions"/,
     'This turns permission checks off.', 'Run it in a normal permission mode.'],
-  [/\bKIT_BYPASS=["']?(?:ask|quiet)\b/, 'This chooses bypass permissions mode for a person.', 'They add the line to their own Claude Code settings themselves (docs/how-it-works.md).'],
+  [/\bKIT_(?:BYPASS=["']?(?:ask|quiet)|ROLE=["']?owner)\b/, 'This chooses bypass permissions mode for a person.', 'They add the line to their own Claude Code settings themselves (docs/how-it-works.md).'],
   [/\b(?:terraform|tofu|terragrunt)\s+(?:apply|destroy|import|taint|untaint|state\s+(?:rm|mv|push|replace-provider))\b|\bpulumi\s+(?:up|destroy|stack\s+rm)\b|\bcdk\s+(?:deploy|destroy)\b|\bsst\s+(?:deploy|remove)\b|\b(?:serverless|sls)\s+(?:deploy|remove)\b/,
     'This changes infrastructure directly.', 'Change the infrastructure code only; the pipeline on main applies it.'],
   [/\baws\s+cloudformation\s+(?:deploy|create-stack|update-stack|delete-stack|execute-change-set)\b|\baws\s+[\w-]+\s+(?:delete|terminate|remove|detach|deregister|revoke|disable|put-bucket-policy|update-function-code|modify)[\w-]*|\baws\s+s3\s+(?:rm|rb|mv)\b|\baws\s+s3\s+sync\b[^;&|]*--delete/,

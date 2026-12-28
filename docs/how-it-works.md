@@ -34,11 +34,11 @@ commands that skills run while they load.
 
 It is best effort: a determined person or a clever enough command can get past a hook. That is why the real locks are on GitHub.
 
-**Bypass permissions mode is off** until a person chooses it for themselves: the guard refuses every prompt and every tool in
-it, and says how to choose. The choice is a line in your own Claude Code settings (`~/.claude/settings.json`), and a builder
-does not have it:
+**Bypass permissions mode is off** until the owner chooses it for themselves: the guard refuses every prompt and every tool in
+it, and says how to choose. The choice is a line in the owner's own Claude Code settings (`~/.claude/settings.json`). A builder
+does not have it, and on a computer that does not say who works there (`KIT_ROLE`) the mode stays off, too:
 
-| `"env": { "KIT_BYPASS": ... }` | In bypass permissions mode |
+| `"env": { "KIT_ROLE": "owner", "KIT_BYPASS": ... }` | In bypass permissions mode |
 | --- | --- |
 | not set | Nothing runs |
 | `"ask"` | The guard denies and asks as in the table above. Claude Code's own questions are gone |

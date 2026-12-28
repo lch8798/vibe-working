@@ -32,8 +32,10 @@ cannot choose it, and the guard asks before an agent changes the settings where 
   refuses the tool when the guard fails or does not answer in time. That takes Claude Code 2.1.295; the kit asks for 2.1.341.
   The hook before a prompt goes without it, so that on a computer without Node.js a person can still ask Claude what is missing.
 * Good, because nothing changes on GitHub: the gate judges the pull request as before, and a person merges.
-* Good, because a builder's computer keeps Claude Code's own lock. `setup.sh --builder` does not finish without it. A computer
-  that was set up earlier has to run it again: until then the guard takes a builder for an owner.
+* Good, because a builder's computer keeps Claude Code's own lock, which goes before anything a builder writes in their own
+  settings. `setup.sh --builder` does not finish without it. On a computer that was set up earlier, nothing says yet that a
+  builder works there. So the choice counts only together with `KIT_ROLE=owner`: where nobody says who they are, the guard
+  refuses the mode.
 * Bad, because an owner who chooses the mode loses Claude Code's own questions. The guard's are left: before a command that
   can lose work and before a change of what the guard runs on and, unless the owner chose `quiet`, before a red file or a new
   package. They appear in the mode today, but Claude Code's documentation promises only the denials.

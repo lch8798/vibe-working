@@ -9,15 +9,15 @@ you want. Each entry names the files it touched.
 
 `.claude/settings.json` turned bypass permissions mode off for everyone, and Claude Code lets nobody turn it back on from
 their own settings, the owner included. Now the guard keeps it off: in that mode it refuses every prompt and every tool. For
-that it runs before every tool, which takes a few hundredths of a second. An owner can choose the mode with `KIT_BYPASS` in
-their own Claude Code settings, and with it whether the guard still asks about red files
+that it runs before every tool, which takes a few hundredths of a second. An owner can choose the mode with `KIT_ROLE` and
+`KIT_BYPASS` in their own Claude Code settings, and with it whether the guard still asks about red files
 ([how-it-works.md](how-it-works.md#on-your-machine), and the reasons in
 [ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). The gate judges a pull request as before.
 
-A builder is refused whatever is set. The guard knows them by `KIT_ROLE`, which comes with
-`machine/claude/managed-settings.builder.json`, and nothing had anyone install that file. `setup.sh --builder` now stops until
-it is there, and prints the command that installs it. **Run it on every builder's computer before you bring this change over**:
-the line that goes away held them back, too. `machine/claude/` is red.
+A builder is refused whatever is set, and so is everyone whose settings do not say that they are the owner. What makes a
+computer a builder's is `machine/claude/managed-settings.builder.json`, which also has Claude Code's own lock on the mode, and
+nothing had anyone install it. `setup.sh --builder` now stops until it is there, and prints the command that installs it. **Run
+it on every builder's computer when you bring this change over.** `machine/claude/` is red.
 
 The guard also got better at noticing, in every mode:
 

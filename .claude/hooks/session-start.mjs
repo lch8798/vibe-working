@@ -12,7 +12,7 @@ const here = checkoutOf(input.cwd || process.env.CLAUDE_PROJECT_DIR || process.c
 if (!here) process.exit(0);
 const root = here.top;
 const builder = process.env.KIT_ROLE === 'builder';
-const quiet = !builder && process.env.KIT_BYPASS === 'quiet';   // the person's own choice, see guard.mjs
+const quiet = process.env.KIT_ROLE === 'owner' && process.env.KIT_BYPASS === 'quiet';   // the person's own choice, see guard.mjs
 const branch = git(root, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '?';
 const isMain = root === here.main && ['main', 'master'].includes(branch);
 const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;

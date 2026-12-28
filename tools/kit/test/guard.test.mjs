@@ -28,14 +28,16 @@ before(() => {
 after(() => box.cleanup());
 
 function guard(opts) { return run(opts).decision; }
-function run({ command, file, tool, cwd = main, project = main, builder = false, mode = 'default', choice, config, raw }) {
+// Who works at this computer: somebody it says nothing about, a builder, or an owner who chose bypass permissions mode.
+const person = ({ builder, choice, role = builder ? 'builder' : choice && 'owner' }) => ({ ...(role ? { KIT_ROLE: role } : {}), ...(choice ? { KIT_BYPASS: choice } : {}) });
+function run({ command, file, tool, cwd = main, project = main, mode = 'default', config, raw, ...who }) {
   const input = raw ?? JSON.stringify({
     permission_mode: mode,
     tool_name: tool ?? (command !== undefined ? 'Bash' : 'Write'),
     tool_input: command !== undefined ? { command } : { file_path: file, content: 'x' },
     cwd,
   });
-  const env = { ...box.env, CLAUDE_PROJECT_DIR: project, ...(builder ? { KIT_ROLE: 'builder' } : {}), ...(choice ? { KIT_BYPASS: choice } : {}), ...(config ? { CLAUDE_CONFIG_DIR: config } : {}) };
+  const env = { ...box.env, CLAUDE_PROJECT_DIR: project, ...person(who), ...(config ? { CLAUDE_CONFIG_DIR: config } : {}) };
   const r = sh(cwd, env, process.execPath, [GUARD], input);
   assert.equal(r.status, 0, r.stderr);
   if (!r.stdout.trim()) return { decision: 'allow', reason: '' };
@@ -54,7 +56,7 @@ const DENIED = [
     'gh pr merge 3 --squash', 'gh pr create --fill', 'gh pr review 3 --approve', 'gh api -X PUT repos/o/r/pulls/3/merge',
     'gh secret set TOKEN', 'gh repo edit --visibility public', 'gh auth token', 'GH_TOKEN=x gh api user',
     'gh api repos/o/r/rulesets', 'claude --dangerously-skip-permissions', 'claude --permission-mode "bypassPermissions" -p x',
-    'KIT_BYPASS=ask claude -p x', 'echo \'export KIT_BYPASS="quiet"\' >> ~/.zshrc',
+    'KIT_BYPASS=ask claude -p x', 'KIT_ROLE=owner claude -p x', 'echo \'export KIT_BYPASS="quiet"\' >> ~/.zshrc',
     'terraform apply', 'vercel --prod', 'vercel env pull', 'netlify deploy --prod', 'fly deploy', 'wrangler deploy',
     'supabase db push', 'kubectl delete pod x', 'npx prisma migrate reset --force', 'aws s3 rm s3://bucket/x',
     'psql "$DATABASE_URL" -c "DROP TABLE users"', 'sqlite3 app.db "delete from users;"',
@@ -209,9 +211,9 @@ const mode = 'bypassPermissions';
 const asks = { mode, choice: 'ask' };
 const quiet = { mode, choice: 'quiet' };
 
-test('bypass mode is refused until a person chose it, and always to a builder', () => {
-  const prompt = ({ mode: m, choice, builder }) => {
-    const env = { ...box.env, CLAUDE_PROJECT_DIR: main, ...(choice ? { KIT_BYPASS: choice } : {}), ...(builder ? { KIT_ROLE: 'builder' } : {}) };
+test('bypass mode is refused until an owner chose it, and always to a builder', () => {
+  const prompt = ({ mode: m, ...who }) => {
+    const env = { ...box.env, CLAUDE_PROJECT_DIR: main, ...person(who) };
     const r = sh(main, env, process.execPath, [GUARD], JSON.stringify({ hook_event_name: 'UserPromptSubmit', permission_mode: m, prompt: 'hi', cwd: main }));
     assert.equal(r.status, 0, r.stderr);
     return r.stdout ? JSON.parse(r.stdout) : {};
@@ -221,13 +223,14 @@ test('bypass mode is refused until a person chose it, and always to a builder', 
   const expectOthers = (want, { mode: m, ...who }) => {
     for (const [name, tool_input] of Object.entries(others)) assert.equal(guard({ raw: JSON.stringify({ permission_mode: m, tool_name: name, tool_input, cwd: main }), ...who }), want, `${want}: ${name}`);
   };
-  for (const who of [{ mode }, { mode, choice: 'yes' }, { mode, builder: true }, { ...asks, builder: true }, { ...quiet, builder: true }]) {
+  for (const who of [{ mode }, { mode, choice: 'yes' }, { mode, role: 'owner' }, { mode, builder: true }, { ...asks, builder: true }, { ...quiet, builder: true },
+    { ...asks, role: null }, { ...quiet, role: null }]) {   // a builder's computer that was set up before it said so
     expectAll(['ls', 'npm install left-pad', 'git push --force'], 'deny', who);
     assert.equal(guard({ file: join(main, 'README.md'), ...who }), 'deny');
     expectOthers('deny', who);
     assert.equal(prompt(who).decision, 'block');
   }
-  assert.match(prompt({ mode }).reason, /"KIT_BYPASS": "ask"/);
+  assert.match(prompt({ mode }).reason, /until its owner chooses it[^]*"KIT_ROLE": "owner", "KIT_BYPASS": "ask"/);
   assert.match(prompt({ mode, builder: true }).reason, /not for builders/);
   for (const ok of [asks, quiet, { mode: 'default' }, { mode: 'auto' }, { mode: 'default', builder: true }]) {
     assert.deepEqual(prompt(ok), {});

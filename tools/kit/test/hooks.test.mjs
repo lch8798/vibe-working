@@ -44,9 +44,9 @@ test('SessionStart: "ask first" is lifted only for a person who chose it, and ne
   const says = (env) => JSON.parse(hook('session-start.mjs', { cwd: root }, env).stdout).hookSpecificOutput.additionalContext;
   const chose = /chose not to be asked before red edits while bypass permissions mode is on/;
   assert.doesNotMatch(says({}), chose);
-  assert.match(says({ KIT_BYPASS: 'quiet' }), chose);
-  assert.match(says({ KIT_BYPASS: 'quiet' }), /Red: stop and ask first/);
-  assert.doesNotMatch(says({ KIT_BYPASS: 'quiet', KIT_ROLE: 'builder' }), chose);
+  assert.match(says({ KIT_BYPASS: 'quiet', KIT_ROLE: 'owner' }), chose);
+  assert.match(says({ KIT_BYPASS: 'quiet', KIT_ROLE: 'owner' }), /Red: stop and ask first/);
+  for (const role of [{}, { KIT_ROLE: 'builder' }]) assert.doesNotMatch(says({ KIT_BYPASS: 'quiet', ...role }), chose);
 });
 
 test('Stop: nothing changed, nothing runs; a failure blocks once, then only tells', () => {
