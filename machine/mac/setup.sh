@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Sets up a Mac for building with Claude Code and this kit. Run it yourself, in Terminal, from the repository:
-#   bash machine/mac/setup.sh
+#   bash machine/mac/setup.sh            (add --builder on the computer of someone who is not the owner)
 # Safe to run again. When something needs a password or a browser, it says what to do and stops (exit 2);
 # run it again afterwards and it continues.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"   # machine/
 say() { printf '\n== %s\n' "$*"; }
 need_person() { printf '\n[For you] %s\n' "$*"; exit 2; }
+BUILDER=""
+case "${1:-}" in
+  "") ;;
+  --builder) BUILDER=yes ;;
+  *) echo "Unknown option: $1. The only one is --builder, for the computer of someone who is not the owner." >&2; exit 1 ;;
+esac
 
 say "1. Command Line Tools"
 xcode-select -p >/dev/null 2>&1 || need_person "Run: xcode-select --install, click Install in the window, then run this script again."
@@ -58,6 +64,11 @@ fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(p, JSON.stringify(cur, null, 2) + '\n');
 console.log(`updated ${p}`);
 JS
+
+if [ -n "$BUILDER" ]; then
+  say "Builder: lock Claude Code's settings"
+  node "$HERE/claude/builder-lock.mjs"
+fi
 
 say "10. Disk cleaner (daily cleanup at 03:30, hourly free-space check)"
 [ -f "$HOME/.kit/disk.json" ] || cp "$HERE/disk.example.json" "$HOME/.kit/disk.json"

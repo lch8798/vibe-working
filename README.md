@@ -107,7 +107,8 @@ $ git commit -m "never git push --force"  allowed  (words in a message are not c
 ```
 
 With `KIT_ROLE=builder` (someone who is not the owner), every "asks" becomes "denied", and `/request` hands the change
-to the owner instead. The guard has [tests for each of these](tools/kit/test/guard.test.mjs).
+to the owner instead. Bypass permissions mode is off until an owner [chooses it](docs/how-it-works.md#on-your-machine) in their own
+settings. The guard has [tests for each of these](tools/kit/test/guard.test.mjs).
 
 ## Who it is for
 

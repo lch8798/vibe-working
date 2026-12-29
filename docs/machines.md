@@ -17,6 +17,21 @@ a browser, and continues where it stopped when you run it again.
 
 Turn on FileVault and the firewall (System Settings > Privacy & Security, and Network).
 
+## A builder's computer
+
+Someone who is not the owner works with locked Claude Code settings: the guard denies instead of asking, shell commands
+stay in the sandbox, and bypass permissions mode is off. Add `--builder` to the setup command:
+
+```bash
+bash ~/code/<your-repo>/machine/mac/setup.sh --builder      # on Linux or WSL: machine/linux/setup.sh --builder
+```
+
+The script stops until the lock is installed and prints the command for it, which needs an administrator. The lock is a
+file of its own (`managed-settings.d/50-kit-builder.json`), so other managed settings files on that computer stay, and
+both apply. To see it, type `/status` in Claude Code: "Setting sources" lists the managed settings. If your organization
+sends Claude Code settings from its console or a device manager, Claude Code uses those and may skip files: put the same
+settings there. After an update of the kit, run the setup again: it says when the lock is from another version.
+
 ## An always-on host
 
 A machine that keeps working while your laptop sleeps: long test runs, several agents in parallel, `/ship` watching pull

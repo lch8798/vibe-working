@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
 # Sets up a Linux machine (Ubuntu or Debian, also inside WSL on Windows) as an always-on host for Claude Code.
 # Run it yourself as the user the agent works as (not root):  bash machine/linux/setup.sh
+# Add --builder on the computer of someone who is not the owner.
 # Safe to run again. When something needs you, it says what to do and stops (exit 2).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"   # machine/
 say() { printf '\n== %s\n' "$*"; }
 need_person() { printf '\n[For you] %s\n' "$*"; exit 2; }
+BUILDER=""
+case "${1:-}" in
+  "") ;;
+  --builder) BUILDER=yes ;;
+  *) echo "Unknown option: $1. The only one is --builder, for the computer of someone who is not the owner." >&2; exit 1 ;;
+esac
 [ "$(id -u)" -ne 0 ] || need_person "Run this as your normal user, not root."
 
 say "1. Packages (the sandbox of Claude Code needs bubblewrap and socat)"
@@ -36,6 +43,11 @@ git config --global pull.ff only
 git config --global user.name >/dev/null || need_person "Set the git name and email this host commits with (the bot's, if you made one): git config --global user.name \"...\" && git config --global user.email \"...\""
 gh auth status >/dev/null 2>&1 || need_person "Sign in: gh auth login (GitHub.com, HTTPS). On a host, use the bot account (docs/github-setup.md)."
 gh auth setup-git
+
+if [ -n "$BUILDER" ]; then
+  say "Builder: lock Claude Code's settings"
+  node "$HERE/claude/builder-lock.mjs"
+fi
 
 say "5. Folders"
 mkdir -p "$HOME/code" "$HOME/Outputs" "$HOME/.kit/state" "$HOME/.kit/reports" "$HOME/.kit/archive" "$HOME/.config/systemd/user"

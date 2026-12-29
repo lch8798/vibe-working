@@ -1,18 +1,26 @@
 #!/usr/bin/env node
-// Guard for Claude Code: PreToolUse (Bash, PowerShell, Edit, Write, MultiEdit, NotebookEdit) and PreSkillShellCommand.
+// Guard for Claude Code: PreToolUse, PreSkillShellCommand and UserPromptSubmit. It judges shell commands and file edits. It
+// runs for every other tool and every prompt as well, for the lock on bypass permissions mode.
 //
 // - Denies, for everyone, commands that cannot be undone or that only a person should run
 //   (force push, push to main, merging PRs, production deploy CLIs, DB resets, reading secrets, dumping the environment).
 // - "Careful" commands and edits of red files in zones.yaml: a builder (KIT_ROLE=builder) is denied, the owner is asked.
+// - Bypass permissions mode is off: every prompt and every tool is refused in it. An owner can choose it in their own Claude
+//   Code settings, which also have to say that they are the owner (KIT_ROLE=owner): a builder cannot, and neither can
+//   somebody whose computer does not say who they are. KIT_BYPASS=ask: the guard works there as in every other mode.
+//   KIT_BYPASS=quiet: it is also silent about what the pull request shows anyway (red files git tracks, packages that end
+//   up in a manifest). It still asks before something that cannot be brought back, and before an edit of what the guard
+//   runs on, those settings included. What it denies stays denied.
 //
 // The command categories follow gstack's `careful` list (MIT, Copyright (c) 2026 Garry Tan), rewritten for this kit.
 // A hook is best effort, not a security boundary: the real locks are on the server (the gate, rulesets, token scopes).
 // "Ask" only means something when a person can answer; in `claude -p` and denyInsteadOfPrompting sessions it denies.
 // Every concern in a request is collected and the strongest decides (deny, then ask), so an early "ask" never hides a "deny".
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve, relative, isAbsolute, dirname, basename, join, sep } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { checkoutOf, git, readYaml, zoneOf, real, INSTALL_HINT } from '../../tools/kit/lib.mjs';
 
 const builder = process.env.KIT_ROLE === 'builder';
@@ -39,6 +47,22 @@ process.on('uncaughtException', (e) => { careful(`The guard could not check this
 
 let input = {};
 try { input = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { careful('The guard could not read its input.', 'Try again.'); emit(); }
+const CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR || join(HOME, '.claude');
+const bypass = input.permission_mode === 'bypassPermissions';
+const choice = process.env.KIT_ROLE === 'owner' ? process.env.KIT_BYPASS : undefined;
+const quiet = bypass && choice === 'quiet';
+if (bypass && !quiet && choice !== 'ask') {
+  const why = builder ? 'Bypass permissions mode is not for builders.' : 'Bypass permissions mode is off in this repository until its owner chooses it for themselves.';
+  const how = 'Leave it with Shift+Tab, or start Claude Code again without it.' + (builder ? '' : ` To choose it, the owner adds
+  "env": { "KIT_ROLE": "owner", "KIT_BYPASS": "ask" }
+to ${join(CONFIG_DIR, 'settings.json')} and starts again. "quiet" instead of "ask": no questions about red files either (docs/how-it-works.md).`);
+  if (input.hook_event_name === 'UserPromptSubmit') process.stdout.write(JSON.stringify({ decision: 'block', reason: `${why}\n${how}` }));
+  else { deny(why, how); emit(); }
+}
+if (input.hook_event_name === 'UserPromptSubmit') process.exit(0);
+const toolInput = input.tool_input ?? {};
+const file = /^(?:Edit|Write|MultiEdit|NotebookEdit)$/.test(input.tool_name) ? toolInput.file_path ?? toolInput.notebook_path : undefined;
+if (typeof toolInput.command !== 'string' && !file) process.exit(0);
 // Without git nothing here can be checked (zones, tracked files, branches): never a silent pass.
 if (spawnSync('git', ['--version']).status !== 0) {
   careful('git cannot run here, so the guard cannot check this request against the repository and zones.yaml.', 'Install git or fix PATH, then try again.');
@@ -56,6 +80,25 @@ function onDisk(p) {
   while (!existsSync(d)) { rest.unshift(basename(d)); const up = dirname(d); if (up === d) break; d = up; }
   return join(real(d), ...rest);
 }
+// What the guard runs on: the running copy, the main checkout's (the next session's), and the settings of the session's
+// folder and of the person. The copy in another workspace is for its pull request to show.
+let guarded;
+function guardFiles() {
+  if (guarded) return guarded;
+  const here = checkoutOf(startDir);
+  const kits = [join(dirname(fileURLToPath(import.meta.url)), '..', '..'), project?.main].filter(Boolean);
+  const settings = [...kits, ...(here ? (sameRepo(here) ? [here.top] : []) : [startDir])].map((d) => join(d, '.claude')).concat(CONFIG_DIR);
+  guarded = [
+    ...settings.flatMap((d) => [join(d, 'settings.json'), join(d, 'settings.local.json')]),
+    ...kits.flatMap((d) => [join(d, '.claude/hooks'), join(d, 'tools/kit/lib.mjs'), join(d, 'tools/kit/node_modules')]),
+  ].map(onDisk);
+  return guarded;
+}
+// Also true for a folder that holds one of them: moving or replacing the folder takes them along.
+const runsTheGuard = (p) => guardFiles().some((f) => p === f || p.startsWith(f + sep) || f.startsWith(p + sep));
+const OWN = 'The guard runs on it.';
+// Quiet is for what a pull request shows: files of this repository that git does not ignore.
+const shown = (top, p) => quiet && spawnSync('git', ['check-ignore', '-q', '--', p], { cwd: top }).status === 1;
 const zoneCache = new Map();
 function zonesAt(top) {
   if (zoneCache.has(top)) return zoneCache.get(top);
@@ -78,7 +121,7 @@ function redRuleFor(absPath) {
   if (!rel || rel.startsWith('..')) return null;
   const z = zonesAt(c.top);
   const hit = z ? zoneOf(z, rel) : null;
-  return hit?.color === 'red' ? { rel, rule: hit.rule } : null;
+  return hit?.color === 'red' ? { top: c.top, rel, rule: hit.rule } : null;
 }
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -109,8 +152,9 @@ const DENY = [
     'This changes repository settings, secrets or releases.', 'A person does it in the GitHub settings (see docs/github-setup.md).'],
   [re(GH + String.raw`auth\s+(?:login|logout|switch|refresh|token|setup-git)\b|` + GH + String.raw`auth\s+status\b[^;&|]*(?:\s-t\b|--show-token)|\b(?:GH_CONFIG_DIR|GH_TOKEN|GITHUB_TOKEN|GH_ENTERPRISE_TOKEN)=`),
     "This changes or shows this machine's GitHub sign-in.", 'A person signs in (docs/github-setup.md).'],
-  [/--dangerously-skip-permissions|--allow-dangerously-skip-permissions|--permission-mode[=\s]+bypassPermissions|"defaultMode"\s*:\s*"bypassPermissions"/,
+  [/--dangerously-skip-permissions|--allow-dangerously-skip-permissions|--permission-mode[=\s]+["']?bypassPermissions|"defaultMode"\s*:\s*"bypassPermissions"/,
     'This turns permission checks off.', 'Run it in a normal permission mode.'],
+  [/\bKIT_(?:BYPASS=["']?(?:ask|quiet)|ROLE=["']?owner)\b/, 'This chooses bypass permissions mode for a person.', 'They add the line to their own Claude Code settings themselves (docs/how-it-works.md).'],
   [/\b(?:terraform|tofu|terragrunt)\s+(?:apply|destroy|import|taint|untaint|state\s+(?:rm|mv|push|replace-provider))\b|\bpulumi\s+(?:up|destroy|stack\s+rm)\b|\bcdk\s+(?:deploy|destroy)\b|\bsst\s+(?:deploy|remove)\b|\b(?:serverless|sls)\s+(?:deploy|remove)\b/,
     'This changes infrastructure directly.', 'Change the infrastructure code only; the pipeline on main applies it.'],
   [/\baws\s+cloudformation\s+(?:deploy|create-stack|update-stack|delete-stack|execute-change-set)\b|\baws\s+[\w-]+\s+(?:delete|terminate|remove|detach|deregister|revoke|disable|put-bucket-policy|update-function-code|modify)[\w-]*|\baws\s+s3\s+(?:rm|rb|mv)\b|\baws\s+s3\s+sync\b[^;&|]*--delete/,
@@ -207,17 +251,18 @@ function simpleCommands(cmd) {
   let dir = startDir;
   for (const part of parts) {
     const toks = tokenize(part);
-    if (toks[0] === 'cd' && toks[1]) { dir = resolve(dir, toks[1].replace(/^~(?=$|\/)/, HOME)); continue; }
+    if (toks[0] === 'cd' && toks[1]) { dir = absIn(dir, toks[1]); continue; }
     if (toks.length) out.push({ toks, dir, text: part });
   }
   return out;
 }
+// Words as the shell sees them: "$HOME"/x is one word, and so is --flag="a b". A redirection starts a word, however close it
+// stands to the one before ('{}'>file), and "&" and ")" end one.
+const QUOTED = String.raw`"(?:[^"\\]|\\[^])*"|'[^']*'|\\[^]`;
+const PIECE = String.raw`(?:${QUOTED}|\$\((?:[^()"'\\]|${QUOTED})*\)|[^\s<>&)])`;
+const WORD = re(String.raw`(?:\d|&)?[<>]+&?${PIECE}*|${PIECE}+`, 'g');
 function tokenize(s) {
-  const toks = [];
-  const r = /"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g;
-  let m;
-  while ((m = r.exec(s))) toks.push(m[1] ?? m[2] ?? m[3]);
-  return toks;
+  return (s.match(WORD) ?? []).map((w) => w.replace(/"((?:[^"\\]|\\[^])*)"|'([^']*)'|\\[^]/g, (all, a, b) => a ?? b ?? all));
 }
 // The bodies of $(...), <(...), >(...) and `...`: they run as commands of their own.
 function substitutions(s) {
@@ -238,7 +283,9 @@ function substitutions(s) {
   }
   return out;
 }
-const absIn = (dir, t) => resolve(dir, t.replace(/^~(?=$|\/)/, HOME));
+// A path as the shell will see it, as far as the guard knows the variables.
+const absIn = (dir, t) => resolve(dir, t.replace(/^~(?=$|\/)/, HOME).replace(/\$(?:\{(\w+)\}|(\w+))/g, (all, a, b) =>
+  ({ HOME, PWD: dir, TMPDIR: tmpdir(), CLAUDE_CONFIG_DIR: CONFIG_DIR, CLAUDE_PROJECT_DIR: process.env.CLAUDE_PROJECT_DIR })[a ?? b] ?? all));
 // The words of the command itself: leading VAR=value assignments and wrappers such as sudo or env are skipped.
 const WRAPPERS = new Set(['sudo', 'doas', 'command', 'exec', 'nohup', 'time', 'nice', 'env', 'builtin']);
 // Redirections and their files are not words of the command.
@@ -261,8 +308,9 @@ function gitCall(w) {
   return { sub: w[i], args: w.slice(i + 1) };
 }
 
+const isFolder = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
 // Files a simple command writes, moves or deletes (best effort).
-function writeTargets({ toks }) {
+function writeTargets({ toks, dir }) {
   const targets = [];
   for (let i = 0; i < toks.length; i++) {
     const m = toks[i].match(/^(?:\d|&)?>>?(.*)$/);
@@ -271,8 +319,19 @@ function writeTargets({ toks }) {
   const w = words(toks);
   const cmd0 = basename(w[0] ?? '');
   const args = w.slice(1).filter((t) => !t.startsWith('-'));
-  if (['tee', 'touch', 'truncate', 'rm', 'rmdir', 'unlink', 'shred', 'mv'].includes(cmd0)) targets.push(...args);   // mv takes its sources away too
-  else if (['cp', 'install', 'ln', 'rsync'].includes(cmd0) && args.length) targets.push(args[args.length - 1]);
+  if (['tee', 'touch', 'truncate', 'rm', 'rmdir', 'unlink', 'shred'].includes(cmd0)) targets.push(...args);
+  else if (['cp', 'mv', 'install', 'ln', 'rsync'].includes(cmd0) && args.length) {
+    // Into a folder, each file keeps its name. "folder/" stands for what is in it (rsync, and cp on a Mac), and a pattern for
+    // any name. mv takes its sources away too.
+    const to = args[args.length - 1];
+    const into = to.endsWith('/') || isFolder(absIn(dir, to));
+    for (const from of args.slice(0, -1)) {
+      targets.push(into && !(cmd0 === 'rsync' && from.endsWith('/')) ? `${to}/${basename(from)}` : to);
+      if (into && from.endsWith('/')) targets.push(to);
+      if (into && /[*?[{]/.test(from)) targets.push(...guardFiles().filter((f) => dirname(f) === onDisk(absIn(dir, to))));
+    }
+    if (cmd0 === 'mv') targets.push(...args.slice(0, -1));
+  }
   else if (cmd0 === 'sed' && w.some((t) => /^-[a-zA-Z]*i|^--in-place/.test(t))) targets.push(...args.slice(1));
   else if (cmd0 === 'perl' && w.some((t) => /^-[a-zA-Z]*i/.test(t))) targets.push(...args);
   else if (cmd0 === 'git' && ['rm', 'mv'].includes(args[0])) targets.push(...args.slice(1));
@@ -284,6 +343,8 @@ function writeTargets({ toks }) {
 // Anything else (untracked or ignored files, uncommitted changes, folders elsewhere) is careful: it may be paid-for output.
 const REBUILD_FILE = /\.(?:log|tmp|pyc|tsbuildinfo)$|^(?:\.DS_Store|Thumbs\.db)$/;
 const WIDE = /^(?:\/|\/\*|~|~\/|~\/\*|\$HOME|\$\{HOME\}|\$HOME\/\*?|\$\{HOME\}\/\*?|\*|\.|\.\/|\.\/\*|\.\.|\.\.\/|\.\.\/\*)$/;
+// Nothing but variables, and then "/" or "*": with an empty DIR, $DIR/* is /*.
+const WIDE_IF_EMPTY = /^(?=.*[/*]$)(?:(?:\$\w+|\$\{\w+\}|\$\([^()]*\)|`[^`]*`)\/?)+\*?$/;
 function checkDelete({ toks, dir }) {
   const w = words(toks);
   if (basename(w[0] ?? '') !== 'rm') return;
@@ -293,6 +354,7 @@ function checkDelete({ toks, dir }) {
   const targets = args.filter((t, i) => (end >= 0 && i > end) || (!t.startsWith('-') && (end < 0 || i < end)));
   for (const t of targets) {
     if (recursive && WIDE.test(t)) { deny('This deletes everything under a wide path.', 'Name each thing to delete.'); continue; }
+    if (recursive && WIDE_IF_EMPTY.test(t)) { deny(`If the variable is empty, this deletes far too much: ${t}`, 'Write the path, or "${NAME:?}", which stops the command when NAME is empty.'); continue; }
     if (t.includes('..') || /[$`*?[]/.test(t)) { careful(`The target of this delete is only known when it runs: ${t}`, 'Write the actual path.'); continue; }
     const abs = onDisk(absIn(dir, t));
     if (abs.split(sep).some((seg) => REBUILD.has(seg)) || REBUILD_FILE.test(basename(abs))) continue;
@@ -344,7 +406,7 @@ function checkGit({ toks, dir }) {
   if (g.sub === 'checkout') {
     const valued = new Set(['-b', '-B', '--orphan', '--conflict', '-t', '--track']);
     const names = g.args.filter((a, i) => !a.startsWith('-') && !valued.has(g.args[i - 1]));
-    if (names.length >= 2) careful('This git command overwrites files with another version and throws away their changes.', 'Check that nothing is lost; commit first if needed.');
+    if (names.length >= 2 || names[0] === '.') careful('This git command overwrites files with another version and throws away their changes.', 'Check that nothing is lost; commit first if needed.');
   }
 }
 
@@ -382,9 +444,9 @@ function checkSecretRead({ toks }) {
   if (reads.some(isSecret)) deny('This reads or copies a secret file with the shell.', 'The app reads secrets from its secret store; agents only handle their names.');
 }
 
-// Adds a dependency: supply chain, so the owner confirms the name.
+// Adds a dependency: supply chain, so the owner confirms the name. "manifest": the pull request will show it.
 const VALUE_FLAGS = new Set(['--prefix', '-C', '--dir', '--filter', '-F', '-w', '--workspace', '--cwd', '--registry', '--project', '-r', '--requirement', '--index-url', '--extra-index-url']);
-function addsDependency({ toks }) {
+function addsDependency({ toks, dir }) {
   const [pm, sub, ...rest] = words(toks).map((t) => t.trim());
   const ADD = { npm: ['install', 'i', 'add'], pnpm: ['add', 'install', 'i'], yarn: ['add'], bun: ['add', 'install', 'i'],
     pip: ['install'], pip3: ['install'], uv: ['add'], poetry: ['add'], cargo: ['add', 'install'], go: ['get', 'install'], gem: ['install'], brew: ['install'] };
@@ -398,10 +460,12 @@ function addsDependency({ toks }) {
     if (a.startsWith('-')) continue;
     names.push(a);
   }
-  return names.length ? names : null;
+  if (!names.length) return null;
+  const local = ['npm', 'pnpm', 'yarn', 'bun'].includes(basename(pm)) ? !args.some((a) => /^(?:-g|--global|--location\b.*|--no-save)$/.test(a)) : ['add', 'get'].includes(sub);
+  const elsewhere = args.map((a, i) => (/^(?:--prefix|-C|--dir|--cwd|--project)$/.test(a) ? args[i + 1] : a.match(/^--(?:prefix|dir|cwd|project)=(.*)/)?.[1])).find(Boolean);
+  return { names, manifest: local && sameRepo(checkoutOf(elsewhere ? absIn(dir, elsewhere) : dir)) };
 }
 
-const toolInput = input.tool_input ?? {};
 if (typeof toolInput.command === 'string') {
   const raw = toolInput.command;
   const powershell = input.tool_name === 'PowerShell';
@@ -436,32 +500,36 @@ if (typeof toolInput.command === 'string') {
     checkGit(sc);
     checkDelete(sc);
     checkSecretRead(sc);
-    const names = addsDependency(sc);
-    if (names) careful(`This adds a dependency: ${names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
+    const added = addsDependency(sc);
+    if (added && !(quiet && added.manifest)) careful(`This adds a dependency: ${added.names.join(', ')}. New packages are supply chain.`, 'Check the exact package name and why it is needed, and say so in the pull request.');
     for (const t of writeTargets(sc)) {
-      const hit = redRuleFor(absIn(sc.dir, t));
-      if (hit) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
+      const p = onDisk(absIn(sc.dir, t));
+      const hit = redRuleFor(p);
+      const silent = hit && !/[$`]/.test(p) && shown(hit.top, p);
+      if ((!hit || silent) && runsTheGuard(p)) careful(`This shell command changes ${p}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
+      else if (hit && !silent) careful(`This shell command changes a red-zone file: ${hit.rel}\nWhy: ${oneLine(hit.rule.why)}`, oneLine(hit.rule.instead) || 'Use /request to hand it to the owner of that area.');
     }
   }
   emit();
 }
 
 // ---------------------------------------------------------------- file edits
-const file = toolInput.file_path ?? toolInput.notebook_path;
-if (!file) emit();
 const abs = onDisk(isAbsolute(file) ? file : resolve(startDir, file));
 if (abs.split(sep).includes('.git')) careful(`This edits git's internal files: ${abs}`, 'Use git commands instead.');
 const where = checkoutOf(dirname(abs));
 if (!sameRepo(where)) {
   if (builder) deny(`This file is outside the repository: ${abs}`, 'Work inside this repository.');
+  else if (runsTheGuard(abs)) ask(`This edits ${abs}\n${OWN}`);
   emit();
 }
 const rel = relative(where.top, abs).split(sep).join('/');
 const zones = zonesAt(where.top);
 const z = zones ? zoneOf(zones, rel) : null;
+const own = runsTheGuard(abs);
 if (z?.color === 'red') {
   const msg = `This is a red-zone file: ${rel}\nWhy: ${oneLine(z.rule.why)}`;
   if (builder) deny(msg, handOver(oneLine(z.rule.instead) || 'Use /request to hand it to the owner of that area.'));
-  else ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
-}
+  else if (!shown(where.top, abs)) ask(`${msg}\nA pull request with this change needs the owner's approval to merge.`);
+  else if (own) ask(`${msg}\n${OWN}`);
+} else if (own) careful(`This edits ${rel}\n${OWN}`, 'Change the copy in a workspace, or ask a person.');
 emit();

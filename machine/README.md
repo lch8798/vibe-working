@@ -12,6 +12,7 @@ Setup for the computers you build on. None of this runs in the repository's chec
 | [disk.example.json](disk.example.json) | Its settings, copied to `~/.kit/disk.json` |
 | [claude/user-settings.json](claude/user-settings.json) | Added to your Claude Code user settings: keeps the Read tool away from credentials |
 | [claude/managed-settings.builder.json](claude/managed-settings.builder.json) | For a builder's computer: locks Claude Code settings the agent cannot change, and sets `KIT_ROLE=builder` |
+| [claude/builder-lock.mjs](claude/builder-lock.mjs) | Run by `setup.sh --builder`: checks that the file above is installed, and prints the command that installs it |
 
 The guide is [docs/machines.md](../docs/machines.md) (a new Mac, an always-on host, your phone) and
 [docs/disk.md](../docs/disk.md) (why disks fill up when you build with agents, and how the cleaner decides).

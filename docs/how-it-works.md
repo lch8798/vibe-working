@@ -22,8 +22,8 @@ flowchart TB
 
 ## On your machine
 
-**The guard** (`.claude/hooks/guard.mjs`) runs before every shell command and file edit Claude makes, and before the
-shell commands that skills run while they load.
+**The guard** (`.claude/hooks/guard.mjs`) judges every shell command and file edit before Claude makes it, and the shell
+commands that skills run while they load.
 
 | It sees | It does |
 | --- | --- |
@@ -33,6 +33,19 @@ shell commands that skills run while they load.
 | Anything it cannot parse, or an error of its own | Asks. Never passes silently |
 
 It is best effort: a determined person or a clever enough command can get past a hook. That is why the real locks are on GitHub.
+
+**Bypass permissions mode is off** until the owner chooses it for themselves: the guard refuses every prompt and every tool in
+it, and says how to choose. The choice is a line in the owner's own Claude Code settings (`~/.claude/settings.json`). A builder
+does not have it, and on a computer that does not say who works there (`KIT_ROLE`) the mode stays off, too:
+
+| `"env": { "KIT_ROLE": "owner", "KIT_BYPASS": ... }` | In bypass permissions mode |
+| --- | --- |
+| not set | Nothing runs |
+| `"ask"` | The guard denies and asks as in the table above. Claude Code's own questions are gone |
+| `"quiet"` | It also stops asking about red files and new packages the pull request will show. It still asks before something that cannot be brought back, and before a change of the settings and hooks it runs on |
+
+The guard asks before an agent changes those settings, so the choice stays yours. What it denies stays denied in that mode.
+Why an owner may choose it: [ADR 0002](adr/0002-an-owner-may-choose-bypass-permissions-mode.md).
 
 **Workspaces** (`tools/kit/ws.mjs`) are git worktrees with a label: one per change, next to your repository
 (`../<repo>.worktrees/<name>`). Creating one checks free disk space and the number of open workspaces, assigns a port
