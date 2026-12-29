@@ -48,6 +48,12 @@ test('new: a labeled worktree next to the repository, with local settings copied
   assert.match(ws(['list']).stdout, /pricing-page[\s\S]*search/);
 });
 
+test('new: the branch has no upstream, so git never suggests pushing to main', () => {
+  const path = ws(['new', 'no-upstream']).stdout.trim();
+  assert.equal(git(path, box.env, 'status', '--porcelain', '--branch'), '## ws/no-upstream');   // an upstream would show as "...origin/main"
+  assert.equal(ws(['finish', 'no-upstream']).status, 0);
+});
+
 test('finish: a workspace with nothing new is removed with its branch', () => {
   const path = ws(['new', 'empty']).stdout.trim();
   const r = ws(['finish', 'empty']);
