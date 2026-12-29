@@ -4,9 +4,9 @@ name: kit
 on:
   push:
     branches: [main]
-    paths: [".claude/**", ".agents/**", "CLAUDE.md", ".gitignore", "tools/kit/**", "machine/**", "ops/run/**", "zones.yaml", "examples/**", ".github/workflows/kit.yml"]
+    paths: [".claude/**", ".agents/**", "CLAUDE.md", ".gitignore", "tools/kit/**", "machine/**", "ops/run/**", "zones.yaml", "examples/**", ".github/workflows/kit.yml", ".github/workflows/gate.yml"]
   pull_request:
-    paths: [".claude/**", ".agents/**", "CLAUDE.md", ".gitignore", "tools/kit/**", "machine/**", "ops/run/**", "zones.yaml", "examples/**", ".github/workflows/kit.yml"]
+    paths: [".claude/**", ".agents/**", "CLAUDE.md", ".gitignore", "tools/kit/**", "machine/**", "ops/run/**", "zones.yaml", "examples/**", ".github/workflows/kit.yml", ".github/workflows/gate.yml"]
   workflow_dispatch:
 permissions:
   contents: read

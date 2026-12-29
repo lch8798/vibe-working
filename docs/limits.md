@@ -12,14 +12,18 @@ What this kit does not do, so you do not rely on it for that.
   the denials, so commit before work that could be lost. With `KIT_BYPASS=quiet` you read red files and new packages in the
   pull request, after a package's install scripts have run. A workspace's own hooks and `zones.yaml` are among them, and a
   session that you start in that workspace runs with them before the merge.
-- **Solo mode is weaker.** The agent acts with your token: it could change workflows or settings, and GitHub cannot require
-  an approval from you on your own pull requests. Use a bot account when anyone else's money or data is involved.
+- **Solo mode is weaker.** The agent acts with your token: it could change workflows or settings, or accept the AI review's
+  findings in your name, with only the guard in the way, and GitHub cannot require an approval from you on your own pull
+  requests. Use a bot account when anyone else's money or data is involved.
 - **Private repositories on GitHub Free** get no rulesets, code owners or environment branch rules. The gate reports
   but does not block.
-- **The AI review costs money and can be wrong.** It runs only on yellow and red changes, with a budget cap per run
-  ($3 by default in `gate.yml`). It is a second reader, not a substitute for yours on red changes.
-- **Pull requests from forks** get no secrets, so their AI review fails on yellow and red changes. A maintainer reviews
-  those by hand.
+- **The AI review costs money and can be wrong.** It runs only on yellow and red changes, once per push. Every 60 KB of
+  changes take a reader, who costs $3 at most, and findings take one more (`tools/kit/review.mjs`). One who gives no result
+  is asked once more. More than five readers is too big: it fails before it costs anything, and says so. Lock files,
+  pictures and deleted files are not read line by line; its comment names them, and where a lock file loads from. It is a
+  second reader, not a substitute for yours on red changes.
+- **Pull requests from forks** get no secrets, so their AI review fails on yellow and red changes. The owner reviews those
+  by hand and [accepts them](github-setup.md#when-the-ai-review-is-wrong).
 - **Pull requests go into main.** The gate fails a pull request into any other branch: only main is protected. Stack
   changes as separate pull requests into main, one after another.
 - **The pull request's own tests run its own code.** The gate runs main's checks first, but your typecheck, tests and

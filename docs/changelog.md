@@ -5,6 +5,26 @@ no later changes by itself: compare this page with
 [the template's own](https://github.com/lch8798/vibe-working/blob/main/docs/changelog.md) and bring over the changes
 you want. Each entry names the files it touched.
 
+## 2026-12-28: the AI review reads everything, checks its findings, and the owner has the last word
+
+One reader got the whole pull request. It did not read a big one to the end, and could block it for something that was not
+true, without anybody being able to overrule it. Now, in `tools/kit/review.mjs`:
+
+- A big change is cut into parts, each for a reader of its own, so that every line gets read. A part ends with a code that
+  its reader has to give back. More than five parts is too big: the gate says so before it costs anything.
+- Each finding has a number. It blocks unless a second reader, who did not write it, shows the line that proves it wrong.
+- The owner can accept the findings on one commit with a comment ([github-setup.md](github-setup.md#when-the-ai-review-is-wrong)).
+  This also lets through a pull request from a fork, or one without a secret, that they read themselves.
+- The readers see the pull request's `.claude/` and `CLAUDE.md` too, as text. They were deleted before, so the review
+  guessed about them.
+- A lock file is not read line by line. The comment tells which places it loads from, and `npm-shrinkwrap.json`, `Pipfile`,
+  `composer.json` and their lock files are red now, like those of the other package managers.
+- A reader who gives no result is asked once more, and after that the pull request says why.
+
+Files: `tools/kit/review.mjs` and `review-check-prompt.md` (new), `review-prompt.md`, `.github/workflows/gate.yml` and `kit.yml`,
+`.claude/hooks/guard.mjs`, `.claude/skills/steward/SKILL.md`, their tests, `zones.yaml`, `README.md`, and in `docs/`: `github-setup.md`
+(also what to do when the gate itself is broken), `how-it-works.md`, `limits.md`.
+
 ## 2026-12-28: an owner can choose bypass permissions mode
 
 `.claude/settings.json` turned bypass permissions mode off for everyone, and Claude Code lets nobody turn it back on from

@@ -52,9 +52,10 @@ red:
     owner: platform
     why: Production deploys and infrastructure.
 
-  - paths: ["**/package.json", "**/pnpm-lock.yaml", "**/package-lock.json", "**/yarn.lock", "**/bun.lock", "**/bun.lockb",
-            "**/pyproject.toml", "**/uv.lock", "**/requirements*.txt", "**/poetry.lock", "**/go.mod", "**/go.sum",
-            "**/Cargo.toml", "**/Cargo.lock", "**/Gemfile", "**/Gemfile.lock", ".npmrc", ".pnpmfile.cjs", "pnpm-workspace.yaml"]
+  - paths: ["**/package.json", "**/pnpm-lock.yaml", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/yarn.lock",
+            "**/bun.lock", "**/bun.lockb", "**/pyproject.toml", "**/uv.lock", "**/requirements*.txt", "**/poetry.lock",
+            "**/Pipfile", "**/Pipfile.lock", "**/go.mod", "**/go.sum", "**/Cargo.toml", "**/Cargo.lock", "**/Gemfile",
+            "**/Gemfile.lock", "**/composer.json", "**/composer.lock", ".npmrc", ".pnpmfile.cjs", "pnpm-workspace.yaml"]
     owner: platform
     why: New dependencies are supply chain.
     instead: Regenerate lockfiles with the install command instead of editing them. Explain a new package in the PR.

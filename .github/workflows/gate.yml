@@ -88,8 +88,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      pull-requests: read   # its comments: the owner can accept the findings there
     steps:
-      # The root is main: settings, instructions and the review prompt all come from main.
+      # The root is main: settings, instructions, the review script and its prompts all come from main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
@@ -101,13 +102,28 @@ jobs:
           path: pr
           fetch-depth: 0
           persist-credentials: false
+      - name: AI review (read-only tools, in parts, checked by a second reader; tools/kit/review.mjs)
+        if: hashFiles('tools/kit/review.mjs') != ''
+        env:
+          AI_REVIEW: ${{ needs.check.outputs.ai_review }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: node tools/kit/review.mjs
+      # The next two steps are for the pull request that brings review.mjs: main does not have it yet. Take them out after, and the
+      # `if` of the step above with them: a pull request that began before would skip every step and pass.
       - name: Keep the PR's agent instructions out (they would load as instructions)
+        if: hashFiles('tools/kit/review.mjs') == ''
         run: |
           git -C pr diff --text --no-ext-diff --no-textconv "$BASE_SHA...$HEAD_SHA" > pr.diff
           find pr -path pr/.git -prune -o -type l -print -exec rm -f {} +   # links could point anywhere on the runner
           find pr \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) -type f -delete
           find pr \( -name .claude -o -name .agents \) -type d -prune -exec rm -rf {} +
       - name: AI review (read-only tools)
+        if: hashFiles('tools/kit/review.mjs') == ''
         env:
           AI_REVIEW: ${{ needs.check.outputs.ai_review }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -136,6 +152,7 @@ jobs:
           name: review
           path: review.md
           if-no-files-found: ignore
+          overwrite: true   # "Re-run failed jobs" brings a second one
 
   comment:
     # The only job that may write, and it never checks out the pull request's code.
