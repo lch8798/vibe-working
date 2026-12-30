@@ -11,8 +11,8 @@ before(() => {
   main = join(box.dir, 'main');   // what the gate checks out of main
   for (const f of ['review.mjs', 'lib.mjs', 'review-prompt.md', 'review-check-prompt.md']) cpSync(join(KIT, f), join(main, 'tools/kit', f), { recursive: true });
   // A gh that has the comments of pull request 5, and an npx that answers as Claude does: the reader of part 1, part 2, and the
-  // second reader. A list of answers is one for each try. An answer that ends with BLOCKERS=0 gets the code from the end of what
-  // they had to read, and CODE=? is that code.
+  // second reader. The answers are in a file, because Linux takes no environment variable over 128 KB. A list of them is one for
+  // each try. An answer that ends with BLOCKERS=0 gets the code from the end of what they had to read, and CODE=? is that code.
   const fake = (name, code) => { mkdirSync(join(box.dir, 'bin'), { recursive: true }); writeFileSync(join(box.dir, 'bin', name), `#!${process.execPath}\nconst fs = require('node:fs'), args = process.argv.slice(2);\n${code}`, { mode: 0o755 }); };
   fake('gh', `
 const c = JSON.parse(process.env.COMMENTS);
@@ -26,7 +26,7 @@ const who = prompt.match(/pr-parts\\/(\\d+)\\.diff \\(/)?.[1] ?? 'second';
 const text = fs.readFileSync(who === 'second' ? 'findings.md' : 'pr-parts/' + who + '.diff', 'utf8'), code = text.match(/CODE=(\\w+)\\)\\n$/)[1];
 fs.appendFileSync('calls.jsonl', JSON.stringify({ who, prompt, args, token: 'GH_TOKEN' in process.env, code, findings: who === 'second' ? text : '' }) + '\\n');
 const tries = fs.readFileSync('calls.jsonl', 'utf8').split('\\n').filter((l) => l && JSON.parse(l).who === who).length;
-const all = JSON.parse(process.env.ANSWERS)[who] ?? 'Nothing found.\\n\\nBLOCKERS=0', a = Array.isArray(all) ? all[tries - 1] : all;
+const all = JSON.parse(fs.readFileSync('answers.json', 'utf8'))[who] ?? 'Nothing found.\\n\\nBLOCKERS=0', a = Array.isArray(all) ? all[tries - 1] : all;
 const result = typeof a === 'string' && a.replace(/BLOCKERS=\\d+$/, (s) => s + ' CODE=' + code).replaceAll('CODE=?', 'CODE=' + code);
 process.stdout.write(typeof a === 'string' ? JSON.stringify({ type: 'result', subtype: 'success', is_error: false, num_turns: 4, total_cost_usd: 0.2, result }) : a.raw ?? JSON.stringify(a).replaceAll('CODE=?', 'CODE=' + code));
 process.exitCode = typeof a === 'string' ? 0 : 1;
@@ -40,6 +40,7 @@ function review({ old = OLD, now = NEW, change = () => {}, answers = {}, comment
   const cwd = join(box.dir, `run-${count++}`), pr = join(cwd, 'pr');
   cpSync(main, cwd, { recursive: true });
   writeFileSync(join(cwd, 'tools/kit/kit.config.json'), JSON.stringify({ owner }));
+  writeFileSync(join(cwd, 'answers.json'), JSON.stringify(answers));
   mkdirSync(pr);
   git(pr, box.env, 'init', '-q');
   const commit = (files) => { write(pr, files); git(pr, box.env, 'add', '-A'); git(pr, box.env, 'commit', '-q', '-m', 'x'); return git(pr, box.env, 'rev-parse', 'HEAD'); };
@@ -48,7 +49,7 @@ function review({ old = OLD, now = NEW, change = () => {}, answers = {}, comment
   const head = commit(now);
   const r = sh(cwd, {
     ...box.env, PATH: `${join(box.dir, 'bin')}:${box.env.PATH}`, BASE_SHA: base, HEAD_SHA: head, PR: '5', REPO: 'acme/shop', REPO_OWNER: 'acme', AI_REVIEW: 'required',
-    CLAUDE_CODE_OAUTH_TOKEN: 'x', GH_TOKEN: 'y', ANSWERS: JSON.stringify(answers), COMMENTS: JSON.stringify(typeof comments === 'function' ? comments(head) : comments), ...env,
+    CLAUDE_CODE_OAUTH_TOKEN: 'x', GH_TOKEN: 'y', COMMENTS: JSON.stringify(typeof comments === 'function' ? comments(head) : comments), ...env,
   }, process.execPath, ['tools/kit/review.mjs']);
   const text = (f) => (existsSync(join(cwd, f)) ? readFileSync(join(cwd, f), 'utf8') : '');
   const calls = text('calls.jsonl').split('\n').filter(Boolean).map((l) => JSON.parse(l)).sort((a, b) => a.who.localeCompare(b.who));
