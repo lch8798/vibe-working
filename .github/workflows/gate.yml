@@ -75,7 +75,7 @@ jobs:
             git /repo --redact --no-banner --log-opts="$BASE_SHA..$HEAD_SHA" \
             --config /kit/gitleaks.toml --gitleaks-ignore-path /kit --ignore-gitleaks-allow
       - name: Toolchain (mise.toml)
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
       - name: Install (main's command)
         run: node "$KIT/verify.mjs" --install --config "$KIT/kit.config.json"
       - name: Typecheck, tests and lint (main's commands, the pull request's code)
