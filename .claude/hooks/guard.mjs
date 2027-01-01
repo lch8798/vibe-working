@@ -62,7 +62,13 @@ to ${join(CONFIG_DIR, 'settings.json')} and starts again. "quiet" instead of "as
 if (input.hook_event_name === 'UserPromptSubmit') process.exit(0);
 const toolInput = input.tool_input ?? {};
 const file = /^(?:Edit|Write|MultiEdit|NotebookEdit)$/.test(input.tool_name) ? toolInput.file_path ?? toolInput.notebook_path : undefined;
-if (typeof toolInput.command !== 'string' && !file) process.exit(0);
+// Only the owner accepts what the AI review found (docs/github-setup.md), so no tool writes that for them: not the shell, not a
+// browser or a connector, and not into a file that one of them could send.
+const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
+if (strings(toolInput).some((s) => /owner-accepts-findings[^\n]{0,40}?(?:\b(?=[a-f]*\d)[0-9a-f]{7,40}\b|\$)/i.test(s))) {
+  deny("This accepts the AI review's findings in the name of the owner.", 'Say which finding you think is wrong, and why. The owner decides, and writes it on GitHub themselves.');
+}
+if (typeof toolInput.command !== 'string' && !file) emit();
 // Without git nothing here can be checked (zones, tracked files, branches): never a silent pass.
 if (spawnSync('git', ['--version']).status !== 0) {
   careful('git cannot run here, so the guard cannot check this request against the repository and zones.yaml.', 'Install git or fix PATH, then try again.');

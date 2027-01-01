@@ -158,9 +158,9 @@ are Claude Code's.
 <details>
 <summary><b>What does it cost?</b></summary>
 
-The kit is free (MIT). You pay for Claude Code, and for the gate's AI review when a pull request is yellow or red
-(capped at $3 per run by default; a subscription token from `claude setup-token` works too). GitHub Free is enough for
-public repositories; private ones need GitHub Pro for rulesets.
+The kit is free (MIT). You pay for Claude Code, and for the gate's AI review when a pull request is yellow or red: $3 at most
+for each reader. A small change takes one or two, the biggest takes six ([limits](docs/limits.md)). A subscription token from
+`claude setup-token` works too. GitHub Free is enough for public repositories; private ones need GitHub Pro for rulesets.
 </details>
 
 <details>

@@ -71,9 +71,12 @@ never from the pull request, so a pull request cannot change how it is judged. I
 3. runs main's own checks, which read the project and never run it: specs, trace and CODEOWNERS,
 4. scans the new commits for secrets with gitleaks, using main's scanner settings and ignoring `gitleaks:allow` marks,
 5. only then runs the pull request's code: main's install command, then its typecheck, tests and lint,
-6. for yellow and red: runs an AI review with read-only tools, from main's instructions, with the pull request's own
-   agent instructions and every symbolic link removed so they cannot steer it or point it outside. It posts the
-   findings, and fails on any blocking finding.
+6. for yellow and red: runs an AI review (`tools/kit/review.mjs`) with read-only tools, from main's instructions. The pull
+   request's own agent files are moved aside and every symbolic link is removed, so they cannot steer it or point it
+   outside. A big change is cut into parts, each for a reader of its own, so that every line gets read: a part ends with a
+   code that its reader has to give back. A finding blocks unless a second reader shows the line that proves it wrong. It
+   posts the findings, and fails on any that stands, unless the owner
+   [accepts them](github-setup.md#when-the-ai-review-is-wrong).
 
 **Rulesets** (`tools/kit/github/apply.sh`): main only changes through pull requests that pass the gate; red files need
 the owner's approval (CODEOWNERS, generated from zones.yaml); merges are squash merges; force pushes and deletion are

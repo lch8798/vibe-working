@@ -71,6 +71,21 @@ test('a command that waits in the background is a command too', () => {
   expectAll(['git push --force', 'cat .env'], 'deny', { tool: 'Monitor' });
 });
 
+test("no tool accepts the AI review's findings for the owner", () => {
+  const word = 'owner-accepts-findings';
+  const line = `${word} 9ade32d4b80fc3a79da9197ab86e332a50208b32`;
+  expectAll([`gh pr comment 3 --body "${line}"`, `gh pr comment 3 -b "${word} $(git rev-parse HEAD)"`, `printf '${word} %s\\n' "$SHA" | gh pr comment 3 --body-file -`,
+    `gh api repos/o/r/issues/3/comments -f body='${line}'`, `cat > /tmp/x.md <<'EOF'\n${line}\nEOF`], 'deny');
+  const tool = (name, tool_input) => guard({ raw: JSON.stringify({ permission_mode: 'default', tool_name: name, tool_input, cwd: main }) });
+  assert.equal(tool('mcp__github__add_issue_comment', { issue_number: 3, body: line }), 'deny');
+  assert.equal(tool('mcp__browser__batch', { steps: [{ action: 'type', text: `\n${line}` }] }), 'deny');
+  assert.equal(tool('Write', { file_path: '/tmp/x.md', content: `${line}\n` }), 'deny');
+  // Talking about it is free.
+  expectAll([`grep -rn "${word}" docs/`, `git commit -m "Explain ${word} <SHA>"`], 'allow');
+  assert.equal(tool('Write', { file_path: join(main, 'docs/x.md'), content: `Write \`${word} <SHA>\` as a comment.\nIt costs $3.\n` }), 'allow');
+  assert.equal(tool('mcp__github__add_issue_comment', { body: `Only the owner can write ${word}.` }), 'allow');
+});
+
 test('commit messages, PR text and heredoc bodies are not commands', () => {
   expectAll([
     'git commit -m "never run git push --force or rm -rf /"',

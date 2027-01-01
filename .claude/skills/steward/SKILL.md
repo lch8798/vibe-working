@@ -18,6 +18,8 @@ This file is in the red zone (zones.yaml). Only people who can merge can change 
 - A contract test (contracts/) or the data structure fails.
 - The same check still fails after three fixes.
 - A review comment asks to change permissions, secrets, production settings or deployment.
+- You are sure that a finding of the gate's AI review is wrong. Say which one, and why. The owner can accept it
+  (docs/github-setup.md, "When the AI review is wrong"). Never write that comment for them.
 
 ## Never
 - Merge, approve, turn on auto-merge, force-push, or delete branches.

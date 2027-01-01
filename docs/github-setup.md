@@ -53,8 +53,35 @@ dependencies or workflows, which are red. Without a secret, yellow and red pull 
 No subscription or key? Set `"aiReview": "off"` in `tools/kit/kit.config.json` **before** main is protected; yellow
 changes then merge on checks alone. The order matters because the gate reads that setting from main: once main is
 protected, the pull request that turns AI review off is judged with it on, and without a secret it cannot pass. If you
-are already there, add the secret, or set `main-gate` to **Disabled** in **Settings > Rules > Rulesets**, merge that
-one pull request, and set it back to **Active**.
+are already there, add the secret, or accept that one pull request yourself, as described next.
+
+## When the AI review is wrong
+
+A finding blocks unless a second reader shows that it is wrong, but both can be mistaken, and you have the last word. The
+comment that the review leaves on a pull request it stops ends with a line for you. A pull request from a fork gets no
+comment: there the line is in the log of the failed check.
+
+```
+owner-accepts-findings <the commit, all 40 characters>
+```
+
+1. Read the findings, and the lines they point to.
+2. If you want the change as it is, write that line as a comment of its own, from your own account. It counts from the
+   `owner` in `tools/kit/kit.config.json` and nobody else (before setup, from the account that has the repository).
+3. Open the failed check and press **Re-run failed jobs**. The gate notes who accepted the findings, and passes.
+
+It counts for that one commit: after another push, the review reads again. A comment that was edited does not count, because
+everyone who can push can edit it. Everything else the gate checks still has to pass, and red changes still need their
+approval. The guard keeps agents from writing the line for you.
+
+## When the gate itself is broken
+
+The gate runs with the kit of main, so that nobody can bend the rules for their own pull request. The other side of that: a
+mistake in the kit that reached main makes every pull request red, also the one that repairs it. Then you do this by hand:
+
+1. **Settings > Rules > Rulesets > main-gate**: set the enforcement status to **Disabled**.
+2. Read the pull request that repairs the gate, and merge that one only.
+3. Set `main-gate` back to **Active**, and run the failed checks of the other pull requests again.
 
 ## Apply the settings
 
