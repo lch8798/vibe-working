@@ -20,8 +20,8 @@ and merges them. The owner wants to decide on their own computer how often Claud
 
 ## Decision Outcome
 
-Chosen option: the guard refuses the mode until an owner chooses it. It stays off for everyone who does nothing, a builder
-cannot choose it, and the guard asks before an agent changes the settings where the choice is made.
+Chosen option: the guard refuses the mode until an owner chooses it. It stays off for everyone who does nothing. A builder
+cannot choose it, and the guard denies a command that would choose it for someone.
 
 ### Consequences
 

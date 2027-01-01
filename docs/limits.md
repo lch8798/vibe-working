@@ -2,9 +2,14 @@
 
 What this kit does not do, so you do not rely on it for that.
 
-- **Hooks are not a security boundary.** The guard reads commands with patterns. A command written to hide what it does,
-  a script that runs other commands, or a tool that is not a shell command can get past it. It exists to stop honest
-  mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
+- **Hooks are not a security boundary.** The guard reads the text of a command, and a script only when the same
+  command writes it. Of a program written in the command itself it sees the commands and the files that are spelled out
+  there, and of any other program nothing. It does not know what a variable from elsewhere holds, what a git alias or a
+  `make` target stands for, or that a command writes over a file git does not keep. It does not know which part of a
+  command will run either: it judges all of it, with every value the command gives to a variable. What a command deletes
+  in a container is not looked at, and in PowerShell it knows only the most common forms. It does not judge what other tools do
+  (connectors, web pages). A command written to hide what it does can get past it. It exists to stop honest mistakes
+  early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
   workflows.
 - **If you choose bypass permissions mode, only the deny list and the guard are left**
   ([how](how-it-works.md#on-your-machine), [why](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). What they deny
