@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 <!-- The question paths, checking premises, stopping after the alternatives and the stop line follow gstack's office-hours
 (MIT, Copyright (c) 2026 Garry Tan), rewritten for this kit. -->
-Rules: no code, settings or packages here. Write only in product/ and openspec/changes/.
+Rules: no code, settings or packages here. Write only in product/, openspec/changes/ and work/facts/customers.md.
 One question at a time. Quote what the person says, mark your own suggestions with (suggested). For anything unknown,
 write "unknown" and how to find out. Write in the language the person uses.
 
@@ -46,6 +46,7 @@ When the person has chosen:
 - One OpenSpec change per flow: `openspec new change <id>`, then only proposal.md and the deltas under specs/ (the design and
   tasks are written in the workspace when it is built). A business rule goes as ADDED into the change of the first flow that needs it.
 - Drafts of product/screens.yaml, data.yaml and services.yaml.
+- work/facts/customers.md: the people this is for, from what they did and said. Marketing, sales, support and design start there.
 - Laws and regulations (privacy, consumer protection, advertising, industry rules): do not judge them. List the questions to
   check with a professional under "Assumptions" in the brief.
 Finally run `openspec validate --all --strict`, and ask the person to read product/brief.md.

@@ -1,0 +1,7 @@
+# How the company counts.
+metrics:
+  - id: MET-001
+    name: Split purchases
+    how: Customers with two or more purchases of the maximum on the same day, per week
+    from: "The credit ledger. Counted by hand until there is a report"
+    target: "Fewer than 5 a week, 30 days after the change"

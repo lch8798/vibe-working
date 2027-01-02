@@ -1,0 +1,36 @@
+title: Let teams buy 5,000 credits at once
+goal: Fewer than 5 split purchases a week, 30 days after the change (MET-001)
+owner: "@mina"
+due: 2027-02-01
+items:
+  - id: decide
+    area: business
+    what: Decide the new maximum with the payment provider's fees in view
+    who: "@mina"
+    status: done
+  - id: change
+    area: development
+    what: The new maximum is live
+    who: "@jun"
+    due: 2027-02-01
+    change: raise-topup-maximum
+    after: [decide]
+  - id: help
+    area: support
+    what: The help page says the new maximum
+    who: "@sora"
+    due: 2027-02-01
+    after: [change]
+  - id: tell
+    area: marketing
+    what: Tell the customers who had to pay several times
+    who: "@mina"
+    due: 2027-02-02
+    piece: work/marketing/bigger-topups.md
+    after: [change, help]
+  - id: count
+    area: data
+    what: Count split purchases 30 days later
+    who: "@jun"
+    due: 2027-03-03
+    after: [change]

@@ -77,7 +77,7 @@ if (argv.includes('--install')) {
     ].join('; ')).stdout ?? '';
     changed = [...new Set(list.split('\n').filter(Boolean))];
   }
-  const isCode = (f) => !/^(docs|product)\//.test(f) && !/\.(md|txt)$/.test(f);
+  const isCode = (f) => !/^(docs|product|work|openspec)\//.test(f) && !/\.(md|txt)$/.test(f);
   const code = changed.filter(isCode);
   const files = code.filter((f) => existsSync(join(root, f)));   // {files} gets only the ones that still exist
   if (!argv.includes('--extra-only') && (all || code.length)) {
@@ -91,4 +91,5 @@ if (argv.includes('--install')) {
 
 for (const n of notes) console.log(n);
 if (failures.length) { console.error(failures.join('\n\n')); process.exit(1); }
-console.log(argv.includes('--install') ? 'install done' : all ? 'verify --all passed' : 'verify passed');
+const off = notes.filter((n) => n.includes(': off (')).map((n) => n.split(':')[0]);   // "passed" must not sound like "the code was tested"
+console.log(argv.includes('--install') ? 'install done' : `${all ? 'verify --all' : 'verify'} passed${off.length ? `. Nobody checked: ${off.join(', ')}` : ''}`);

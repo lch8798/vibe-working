@@ -21,6 +21,12 @@ Ask:
 
 Then run `node tools/kit/setup.mjs --owner <login> (--bot <bot login> | --solo) --name "<name>"` and show what it changed.
 
+Then the areas (`node tools/kit/work.mjs areas`): ask who decides in which one, and write their login as `owner` into
+`work/<area>/PLAYBOOK.md` (alone: leave it empty). If the team works in another language than English, translate the playbooks and
+`work/facts/` now: titles, section names, hints and text. The names of files, areas and kinds stay. New pieces use the section names as headings.
+Ask what the company has already (a site, a profile, a price list, a style guide, past offers), and file it as the work skill says in
+section 9. That can also wait until the app is there.
+
 ## 3. Pick the stack (stop)
 Read docs/stack.md. Ask what the product must do that a plain web app cannot (offline, native phone features, heavy
 computation, a specific language the person knows). Recommend one stack from docs/stack.md with a one-line reason, and
@@ -33,12 +39,12 @@ computation, a specific language the person knows). Recommend one stack from doc
 - Add a health endpoint: `GET /api/health` answers `{"ok":true,"commit":"<sha>"}`, reading the commit from the host's
   variable (docs/deploy.md lists them), plus one test for it.
 - Fill in the "verify" block of tools/kit/kit.config.json for this stack (docs/stack.md has ready lines): install,
-  typecheck, testsForChanged, testsAll, testsRan, lint, lintAll. Keep the three "extra" checks.
+  typecheck, testsForChanged, testsAll, testsRan, lint, lintAll. Keep the "extra" checks.
 - Replace the `<placeholders>` in zones.yaml with this app's real folders (payments, auth, schema files, check settings,
   UI components, copy). Remove a placeholder line whose area the app does not have. Then
   `node tools/kit/zones.mjs codeowners --write`.
 - Rewrite README.md for the product: what it is, who it is for, how to run it locally. Keep one line at the end:
-  "Built with the vibe-working kit: see docs/." The kit's manual stays in docs/. Delete README.ko.md (the kit's Korean
+  "Built with the vibe-working kit: see docs/." and one that sends everyone else to work/README.md. The kit's manual stays in docs/. Delete README.ko.md (the kit's Korean
   README), or rewrite it for the product as well if the person wants a Korean one.
 - Run `node tools/kit/verify.mjs --install` and `node tools/kit/verify.mjs --all`. Both must pass, with more than 0 tests.
 
@@ -65,5 +71,5 @@ you never see them), and set the repository variable HEALTH_URL. Then run the de
 the verdict is "Live".
 
 ## 7. Next
-Tell the person: "Next, type /plan-product to decide what to build. From now on all work happens in workspaces and
-pull requests." Show `node tools/kit/doctor.mjs` once more.
+Tell the person: "Next, type /plan-product to decide what to build. Everything else, from a launch post to a job ad, starts by
+saying what you need (work/README.md has examples). From now on all work happens in workspaces and pull requests." Show `node tools/kit/doctor.mjs` once more.

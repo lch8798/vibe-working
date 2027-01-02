@@ -9,6 +9,10 @@ import { fileURLToPath } from 'node:url';
 export const KIT_DIR = dirname(fileURLToPath(import.meta.url));
 export const INSTALL_HINT = 'npm ci --prefix tools/kit --ignore-scripts';
 
+// Git tells the programs it starts (a hook, `rebase -x`, an alias) which repository it means. The kit finds that out from the folder it runs
+// in, and also works in folders of its own: with these left in place, a "git init" there would write into the settings of this repository.
+for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES']) delete process.env[k];
+
 // Paths come back as they are (core.quotePath=false), so a name such as db/한글.sql is judged by its real name.
 export function git(cwd, args, opts = {}) {
   const r = spawnSync('git', ['-c', 'core.quotePath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 256 << 20, ...opts });

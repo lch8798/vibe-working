@@ -45,6 +45,7 @@ test('an unfilled placeholder fails; false is reported as off', () => {
   const off = verify({ ...ok, lintAll: false });
   assert.equal(off.status, 0, off.stderr);
   assert.match(off.stdout, /lint: off/);
+  assert.match(off.stdout, /verify --all passed\. Nobody checked: lint\n/);   // "passed" alone sounds like more
 });
 
 test('a failing step fails with its output', () => {
@@ -55,7 +56,8 @@ test('a failing step fails with its output', () => {
 
 test('changed mode: docs-only changes skip the app checks; code changes run them with the files', () => {
   git(root, box.env, 'checkout', '-q', '-b', 'work');
-  write(root, { 'docs/a.md': 'changed\n' });
+  // Whoever writes a text may be in a browser session where the app was never installed.
+  write(root, { 'docs/a.md': 'changed\n', 'work/facts/claims.yaml': 'claims: []\n', 'work/design/top-up/screens.html': '<p>\n', 'openspec/changes/x/.openspec.yaml': 'schema: x\n' });
   const docs = verify({ ...ok, typecheck: 'exit 1' }, ['--base', 'main']);
   assert.equal(docs.status, 0, docs.stderr);
   write(root, { 'src/new page.ts': 'export {};\n' });

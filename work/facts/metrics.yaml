@@ -1,0 +1,9 @@
+# How the company counts. One definition per number, so that two reports never mean different things by the same word.
+#
+# metrics:
+#   - id: MET-001                    # never reuse or rename an id
+#     name: Active customer
+#     how: A customer who topped up or spent credits in the last 28 days
+#     from: "The orders table. Query: work/data/active-customers.sql"
+#     target: "200 by 2027-06-30"    # optional
+metrics: []
