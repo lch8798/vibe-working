@@ -308,7 +308,6 @@ test("the gate runs main's review, with nothing but read permissions", () => {
   assert.equal(steps[1].with.path, 'pr');
   const run = steps.find((s) => s.run === 'node tools/kit/review.mjs');
   for (const name of ['AI_REVIEW', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'GH_TOKEN', 'PR', 'REPO', 'REPO_OWNER']) assert.ok(run.env[name], name);
-  assert.ok(!('continue-on-error' in run));
-  assert.ok(!run.if || steps.some((s) => s.if === "hashFiles('tools/kit/review.mjs') == ''"), 'a pull request from before review.mjs would skip every step and pass');
+  assert.ok(!('continue-on-error' in run) && !('if' in run));
   assert.equal(steps.find((s) => s.uses?.startsWith('actions/upload-artifact@')).with.overwrite, true, 'a re-run posts its own review');
 });

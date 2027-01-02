@@ -103,7 +103,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: AI review (read-only tools, in parts, checked by a second reader; tools/kit/review.mjs)
-        if: hashFiles('tools/kit/review.mjs') != ''
         env:
           AI_REVIEW: ${{ needs.check.outputs.ai_review }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -113,39 +112,6 @@ jobs:
           REPO: ${{ github.repository }}
           REPO_OWNER: ${{ github.repository_owner }}
         run: node tools/kit/review.mjs
-      # The next two steps are for the pull request that brings review.mjs: main does not have it yet. Take them out after, and the
-      # `if` of the step above with them: a pull request that began before would skip every step and pass.
-      - name: Keep the PR's agent instructions out (they would load as instructions)
-        if: hashFiles('tools/kit/review.mjs') == ''
-        run: |
-          git -C pr diff --text --no-ext-diff --no-textconv "$BASE_SHA...$HEAD_SHA" > pr.diff
-          find pr -path pr/.git -prune -o -type l -print -exec rm -f {} +   # links could point anywhere on the runner
-          find pr \( -name CLAUDE.md -o -name CLAUDE.local.md -o -name AGENTS.md -o -name .mcp.json \) -type f -delete
-          find pr \( -name .claude -o -name .agents \) -type d -prune -exec rm -rf {} +
-      - name: AI review (read-only tools)
-        if: hashFiles('tools/kit/review.mjs') == ''
-        env:
-          AI_REVIEW: ${{ needs.check.outputs.ai_review }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-        run: |
-          if [ "$AI_REVIEW" = "off" ]; then
-            printf 'AI review is off ("aiReview": "off" in tools/kit/kit.config.json on main).\n\nBLOCKERS=0\n' > review.md
-            exit 0
-          fi
-          if [ -z "${ANTHROPIC_API_KEY}${CLAUDE_CODE_OAUTH_TOKEN}" ]; then
-            msg='AI review needs a repository secret: CLAUDE_CODE_OAUTH_TOKEN (made with: claude setup-token) or ANTHROPIC_API_KEY. Pull requests from forks get no secrets. To run without it, see "AI review first" in docs/github-setup.md.'
-            echo "::error::$msg"
-            printf '%s\n' "$msg" > review.md
-            exit 1
-          fi
-          npx -y "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" -p "$(cat tools/kit/review-prompt.md)" \
-            --restricted --tools "Read,Glob,Grep" --disallowedTools "mcp__*" \
-            --max-turns 30 --max-budget-usd 3 --no-session-persistence --output-format json > review.json
-          jq -r '.result // empty' review.json > review.md
-          n=$(grep -Eo '^BLOCKERS=[0-9]+$' review.md | tail -1 | cut -d= -f2 || true)
-          test -n "$n" || { echo "::error::Could not read the review result."; exit 1; }
-          test "$n" -eq 0 || { echo "::error::$n blocking findings. See the review comment on the pull request."; exit 1; }
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

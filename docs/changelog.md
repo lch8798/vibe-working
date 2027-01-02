@@ -5,6 +5,38 @@ no later changes by itself: compare this page with
 [the template's own](https://github.com/lch8798/vibe-working/blob/main/docs/changelog.md) and bring over the changes
 you want. Each entry names the files it touched.
 
+## 2026-12-28: the guard reads a command as the shell does
+
+The guard looked for forbidden words in the text of a command. So it stopped a search for `terraform apply` or a page about force
+pushes, and missed a command that was written in a less usual way. Now it takes the command apart first
+(`.claude/hooks/shell.mjs`) and judges the words of each command in it, in the folder that one runs in:
+
+- Quotes, redirections, `$(...)`, subshells, heredocs, `sh -c`, functions, the folder after a `cd`, and the variables the
+  command sets itself, as bash and zsh read them, short forms such as `if [[ ... ]] { ... }` too. What stands behind a comment, a
+  quote or `(...)` is judged like the rest, and so is a text that a shell gets from a pipe, from git (`git submodule foreach`) or
+  from a file the same command writes. It asks about a command it cannot read to the end.
+- `CMD="terraform apply" make run` is denied, because `make` may run it. `MSG="how terraform apply works" make run` is not: such a
+  text counts as a command from its first word on.
+- Where a `cd` may fail, or stands in a branch that may not run, what follows is judged in both folders. `$DIR/../dist` is
+  nobody knows where, so deleting it asks.
+- A variable, an array or a function's `$1` stands for every value the command gives to it: `c="terraform plan"` in one branch
+  and `c="terraform apply"` in the other is denied at `$c`.
+- What a command downloads and then runs is denied, also when it goes through a file or a variable first. A program written in the
+  command (`python3 -c`, `node -e`, a heredoc) is judged by the commands it runs and by the files it names: `open('.env')` is
+  denied like `cat .env`, and `shutil.rmtree('renders')` asks like `rm -rf renders`.
+- A push that names no branch is judged by the last `git switch` or `git checkout` in front of it.
+- A pattern is judged by the files that fit it, so `rm -f docs/*.tmp` asks nothing. Nor does deleting a file the same command
+  made, or `git reset --hard` in a clone in a scratch folder.
+- Some 600 commands people use every day have to pass without a question (`tools/kit/test/everyday.txt`). Add the ones
+  you miss. Another test runs random commands through the bash and zsh of the machine, and fails if they run a command or
+  write a file the guard did not list.
+
+The gate no longer has the two steps that did the AI review before `tools/kit/review.mjs`: bring over the change below this one
+first, and merge it.
+
+Files: `guard.mjs` and `shell.mjs` (new) in `.claude/hooks/`, their tests, `everyday.txt` and `review.test.mjs` in
+`tools/kit/test/`, `.github/workflows/gate.yml`, and in `docs/`: `how-it-works.md`, `limits.md` and ADR 0002.
+
 ## 2026-12-28: the AI review reads everything, checks its findings, and the owner has the last word
 
 One reader got the whole pull request. It did not read a big one to the end, and could block it for something that was not
