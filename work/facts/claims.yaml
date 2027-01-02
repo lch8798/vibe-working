@@ -1,0 +1,11 @@
+# What the company may say, with the evidence. Every area takes its sentences from here, so nobody promises more than the
+# others. A new claim needs evidence someone can check: a measurement, a document, a customer who agreed to be named.
+# What the product does is not here: rules and limits are openspec/specs/policies/ (POL-...), flows are openspec/specs/flows/.
+#
+# claims:
+#   - id: CLM-001                    # never reuse or rename an id
+#     say: "Shop owners finish their monthly report in 10 minutes instead of 2 hours"
+#     because: "Timed with 6 shops in May 2026: work/data/2026-05-20-report-time.md"
+#     until: 2027-06-30              # optional: offers and anything else that ends
+#     owner: "@<who knows whether it is still true>"
+claims: []

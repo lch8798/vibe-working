@@ -5,6 +5,47 @@ no later changes by itself: compare this page with
 [the template's own](https://github.com/lch8798/vibe-working/blob/main/docs/changelog.md) and bring over the changes
 you want. Each entry names the files it touched.
 
+## 2026-12-28: every area works here, not only development
+
+The kit covered one job: building the product. Now planning, design, QA, operations, marketing, content, business, sales,
+support, data, finance, legal and people work in the same repository, on the same facts, also people who do not code.
+
+- **`work/`** has a playbook for each area, the facts everyone shares (company, customers, voice, claims, metrics, look) and projects
+  that cross areas. Start with [work/README.md](../work/README.md). The `/work` skill takes a request in plain words, writes the piece,
+  has it read by fresh eyes and shows it. A person decides, and a person sends.
+- **Every skill knows about it**: `/build` names the texts a changed rule makes wrong, `/status` shows the board, `/plan-product` writes
+  down who the customers are, and `/kickoff` asks who decides in which area and puts the playbooks into the language you work in.
+
+To bring it over: copy `work/` and the files below.
+
+Files: `work/`, `.claude/skills/` (`work` is new; `build`, `kickoff`, `plan-product`, `status`), `AGENTS.md`, `CLAUDE.md`, `README.md`,
+`README.ko.md`, `examples/credit-topup/`, `tools/kit/test/work.test.mjs`, `.github/workflows/kit.yml`, and in `docs/`: `how-it-works.md`,
+`workflow.md`, `getting-started.md`, `limits.md`.
+
+## 2026-12-28: texts are checked like code
+
+A help page, an ad or an offer could promise last year's price, and nobody noticed. `verify` and the gate now check the texts in
+`work/` against the facts they rely on.
+
+- **Texts follow the facts** (`tools/kit/work.mjs`). A piece names the rules and claims it relies on. When one changes, `verify` names
+  every help page, ad and offer that still says the old thing, also those that are out. It also stops a price nobody backs, a text
+  that changed after its yes, and personal data that does not belong in a repository. `node tools/kit/work.mjs uses POL-...` tells
+  how a rule came to be.
+- **`node tools/kit/work.mjs board`** shows what is next and what is late, for everyone or for `@name`. Requests between areas
+  ([requests](requests/README.md)) are on it too, with the approvals they need and the day they are due, and `/request` writes them to any
+  area, not only to a red file's owner.
+- **A file to send**: `node tools/kit/show.mjs` turns a page into a PDF, a picture of an exact size, or pictures as on a phone and on a
+  computer with every state side by side. It also measures what the eye misses: too wide, too faint, too small to press.
+- **One person's leftover stops nobody else.** What main has wrong already is a note in `work.mjs check`, and stands on the board of
+  whoever decides about that text. And a change to texts, facts or designs no longer starts the app's own checks.
+- `verify` ends with what nobody checked ("Nobody checked: typecheck, tests, lint"), so a pass says how much it covers.
+
+To bring it over: copy the files below, add `node "$KIT_DIR/work.mjs" check` to `extra` in `tools/kit/kit.config.json`, and add the
+lines about `work/` to `zones.yaml`. Requests you already have need the new header.
+
+Files: `tools/kit/`: `work.mjs` and `show.mjs` (new), `verify.mjs`, their tests, `review-prompt.md`; `work/facts/` (new), `zones.yaml`,
+`.claude/agents/reviewer.md`, `.claude/skills/request/`, and in `docs/`: `requests/README.md`, `how-it-works.md`, `zones.md`.
+
 ## 2026-12-28: the guard reads a command as the shell does
 
 The guard looked for forbidden words in the text of a command. So it stopped a search for `terraform apply` or a page about force

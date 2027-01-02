@@ -21,8 +21,9 @@ On a new Mac, `bash machine/mac/setup.sh` installs all of these ([docs/machines.
 On this repository's page, click **Use this template**, then **Create a new repository**.
 
 - **Public** repositories get every protection on GitHub Free (rulesets, required reviews from code owners,
-  production secrets limited to main, secret scanning).
-- **Private** repositories need GitHub Pro (or Team) for those. On GitHub Free the gate still runs and reports,
+  production secrets limited to main, secret scanning). Everybody on the internet can read them.
+- **Private** repositories are the ones for a company's work: offers, budgets, plans, minutes. They need GitHub Pro (or Team) for
+  those protections. On GitHub Free the gate still runs and reports,
   but nothing on the server stops a merge. [docs/limits.md](limits.md) has the details.
 
 ```bash
@@ -70,7 +71,8 @@ GH_CONFIG_DIR=~/.config/gh-owner bash tools/kit/github/apply.sh <you>/<your-repo
 | `/build <flow>` | In its own workspace: the spec, the code, tests named after each scenario, the checks, a review by a second agent |
 | `/ship` | Commits, pushes and opens the pull request, then watches it: fixes failing checks and review comments. **You merge** |
 | `/deploy-check` | Reads, without changing anything, whether main's latest commit is live |
-| `/status` | Where things stand: workspaces, pull requests, changes, production |
+| `/status` | Where things stand: projects, workspaces, pull requests, changes, production |
+| What you need, in your own words | Everything that is not code: a launch post, a proposal, a reply to a customer, a report, a job ad. [work/README.md](../work/README.md) |
 
 [docs/workflow.md](workflow.md) shows the whole loop, including what happens when a change touches the red zone.
 

@@ -7,10 +7,10 @@ What this kit does not do, so you do not rely on it for that.
   there, and of any other program nothing. It does not know what a variable from elsewhere holds, what a git alias or a
   `make` target stands for, or that a command writes over a file git does not keep. It does not know which part of a
   command will run either: it judges all of it, with every value the command gives to a variable. What a command deletes
-  in a container is not looked at, and in PowerShell it knows only the most common forms. It does not judge what other tools do
-  (connectors, web pages). A command written to hide what it does can get past it. It exists to stop honest mistakes
-  early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot change
-  workflows.
+  in a container is not looked at, and in PowerShell it knows only the most common forms. Of other tools it judges only
+  GitHub's, not what connectors and web pages do. A command written to hide what it does can get past it. It exists to stop
+  honest mistakes early. The boundary is on GitHub: rulesets, required checks, code owners, and a bot token that cannot
+  change workflows.
 - **If you choose bypass permissions mode, only the deny list and the guard are left**
   ([how](how-it-works.md#on-your-machine), [why](adr/0002-an-owner-may-choose-bypass-permissions-mode.md)). What they deny
   stays blocked, in every mode. The guard's questions appear in that mode today, but Claude Code's documentation promises only
@@ -39,7 +39,13 @@ What this kit does not do, so you do not rely on it for that.
   `.claude/skills/` as plain files there. Use WSL.
 - **Claude Code first.** `AGENTS.md` works with other agents (Codex, Gemini CLI, Cursor), and the gate protects main
   whoever wrote the code, but the hooks, skills and `/ship` are Claude Code's.
-- **No design sync.** The kit keeps flows and screens as text (`product/flows.yaml`, `screens.yaml`). It does not draw
-  them in a design tool.
+- **The work check reads words, not meaning.** It finds a price no fact backs, a rule that changed, a phone number, a missing
+  section. It does not know whether a sentence is true, whether the person named under it really read it, or what the live page
+  says: changing a text here does not change the page, the mail or the ad that is already out.
+- **Files of other people's tools stay outside.** Mail, calendar, CRM, ads and accounting are reached through the connectors the
+  person has set up in Claude. The kit brings none, and the guard does not see them. That Claude never pays, orders, signs, accepts terms or
+  gives anyone access, and sends only the version a person told it to send, is an instruction and not a lock.
+- **No design sync.** The kit keeps flows and screens as text (`product/flows.yaml`, `screens.yaml`), and design draws
+  them as web pages you open in a browser. It does not write to a design tool.
 - **Legal questions are yours.** Privacy, consumer protection, advertising and industry rules: `/plan-product` lists
   the questions; a professional answers them.

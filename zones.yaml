@@ -76,19 +76,21 @@ red:
   - when_diff_matches: ["(?i)\\b(drop|rename|truncate)\\s+(table|column|schema)\\b", "(?i)\\balter\\s+table\\b[^;]*\\bdrop\\b"]
     owner: data
     why: SQL that deletes or renames stored data. Test files are left out (they create and drop their own tables).
-         GitHub enforces the owner's approval on red paths only, so with a bot account the gate stops this content
+         GitHub enforces the owner's approval on red paths only, so with a bot account or a team the gate stops this content
          outside red paths. Put it in a migration, or add its path to a red rule.
 
 yellow:
-  - paths: ["AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md", "docs/agents/**"]
+  - paths: ["AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md", "docs/agents/**", "work/*/PLAYBOOK.md"]
     why: Instructions to agents. The AI reviewer looks for weakened checks and widened permissions.
+  - paths: ["work/facts/**"]
+    why: What every text may say about the company. The AI reviewer looks for claims without evidence.
   - paths: ["openspec/specs/policies/**"]
     why: Business rules. The AI reviewer checks that the code and tests changed with the sentence.
   - paths: ["ops/knobs/**"]
     why: Runtime values with ranges. The AI reviewer checks the ranges.
 
 green:
-  - paths: ["docs/**", "product/**", "openspec/specs/flows/**", "openspec/changes/**", "tests/flows/**",
+  - paths: ["docs/**", "product/**", "work/**", "openspec/specs/flows/**", "openspec/changes/**", "tests/flows/**",
             "examples/**", "README.md", "README.*.md",
             "<UI components, e.g. src/components>/**", "<copy and strings, e.g. src/messages>/**"]
     why: Easy to undo. Passing the automated checks is enough.

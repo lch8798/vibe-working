@@ -15,6 +15,7 @@
     "extra": [
       "node \"$KIT_DIR/openspec.mjs\" validate --all --strict --no-interactive",
       "node \"$KIT_DIR/trace.mjs\"",
+      "node \"$KIT_DIR/work.mjs\" check",
       "node \"$KIT_DIR/zones.mjs\" codeowners --check .github/CODEOWNERS"
     ]
   }

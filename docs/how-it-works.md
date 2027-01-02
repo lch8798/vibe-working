@@ -61,6 +61,18 @@ changes, or commits that are not on main. It sends Claude back to fix a failure 
 passed, so stopping again without changes costs nothing. A deleted file counts as a change (removing code can break what
 is left), and a test step that ran 0 tests fails: "it passed" is not the same as "it was checked".
 
+**Work that is not code** (`tools/kit/work.mjs`) gets the same treatment as code. Marketing, sales, support, design and the
+other areas write their pieces in `work/`, and each piece lists the facts it relies on: business rules, flows, claims with
+their evidence, metrics. The check fails when a piece promises a price or a percentage no fact backs, when nobody's name
+stands under a finished one, when its words changed after that person said yes, and when a fact changed since someone last
+compared them. So the pull request that raises a limit also shows the help page, the ad and the proposal that still have the
+old one. When two changes were each right and do not fit together on main, that stops nobody else: it is on the board of
+whoever decides about that text.
+[work/README.md](../work/README.md) is the way in for everyone who does not code.
+
+When a person needs a file rather than a text, `tools/kit/show.mjs` makes the PDF or the picture from a page, with the Chrome
+of the machine and nothing from the internet.
+
 ## On GitHub
 
 **The gate** (`.github/workflows/gate.yml`) is the one required check. It takes the kit and `zones.yaml` **from main**,
@@ -99,6 +111,9 @@ production credentials. Everything else that touches production is an entry in `
 | `product/data.yaml`, `services.yaml` | Stored data and its contract values (red), outside services |
 | `openspec/specs/` | Behavior: flows, and business rules named `POL-<AREA>-<NNN>` |
 | `openspec/changes/` | Changes in progress, one per flow and pull request |
+| `work/facts/` | What the company may say and how it counts: claims with evidence, metrics, customers, voice, look |
+| `work/<area>/` | How each area works (its playbook), and its pieces |
+| `work/projects/` | Projects that need several areas: who does what, and what waits for what |
 | `docs/adr/` | Decisions and why |
 
 `tools/kit/trace.mjs` keeps them pointing at each other: every rule has a test with its id, every flow scenario has a

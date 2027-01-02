@@ -6,8 +6,8 @@ AI reviewer all read it, so one file decides what an agent may change on its own
 | Zone | What lives there | On your machine | On a pull request |
 | --- | --- | --- | --- |
 | **Red** | Money, stored data, permissions, production and infrastructure, dependencies, and the kit itself (workflows, hooks, `zones.yaml`) | The owner is asked before each edit ([unless they chose otherwise](how-it-works.md#on-your-machine)); a builder is stopped | Checks, AI review, and the owner's approval (CODEOWNERS) |
-| **Yellow** | Everything not listed: the app's code, agent instructions, business rules | Free | Checks and the AI review |
-| **Green** | Easy to undo: docs, product notes, flow specs and tests, examples, UI components and copy (once you name their folders) | Free | Checks only |
+| **Yellow** | Everything not listed: the app's code, agent instructions and playbooks, business rules, what the company may say about itself (`work/facts/`) | Free | Checks and the AI review |
+| **Green** | Easy to undo: docs, product notes, the pieces of every area (`work/`), flow specs and tests, examples, UI components and copy (once you name their folders) | Free | Checks only |
 
 A change takes the darkest color among its files. Two more things raise it:
 

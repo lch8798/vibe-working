@@ -1,0 +1,6 @@
+# What the company may say, with the evidence.
+claims:
+  - id: CLM-001
+    say: "You see your new balance as soon as the payment goes through"
+    because: "openspec/specs/flows/topup/spec.md, 'The balance grows as soon as the payment succeeds'"
+    owner: "@jun"

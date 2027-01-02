@@ -8,7 +8,7 @@ finding, use the real name. Symbolic links are gone; the change shows where they
 with "~" goes on from the line before it. A lock file is summed up: search pr.diff for what it loads from a place that the
 project does not use.
 
-Review exactly items 1 to 6 of .claude/agents/reviewer.md (item 6, scope, is a note only).
+Review exactly items 1 to 8 of .claude/agents/reviewer.md (item 8, scope, is a note only).
 Judge zones with main's zones.yaml.
 
 Write each blocking finding as one line: "pr/<file>:<line> / which input breaks what / how to fix it".

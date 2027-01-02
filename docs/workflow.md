@@ -60,6 +60,17 @@ its own commit and push when sandboxing is on, as it is here.
 Your host deploys main. `/deploy-check` compares main's commit with the one `/api/health` reports. Then finish the
 workspace: leave the Claude session and choose to remove the worktree, or `node tools/kit/ws.mjs finish <name>`.
 
+## Work that is not code
+
+The same loop, without the code: someone says what they need ("we launch top-ups in March, get people to try it"), and Claude
+takes the area's playbook, writes the piece from the facts, has it read by fresh eyes and shows it. The person says yes, sends it,
+and hands it in: `/ship` in a terminal, **Create PR** in the browser. Pieces are green, so the checks are enough to merge. Nothing goes out without a person.
+
+Work that needs several areas is a project in `work/projects/`: one goal, one owner, one date, and items that wait for each
+other. An item's state follows from the piece, the flow or the change it points at. "What should I do today?" shows what is
+next. What one area needs from another is a request (`/request`), and it lands on their board.
+[work/README.md](../work/README.md) has examples for every area.
+
 ## For builders
 
 Someone who is not the owner works with `KIT_ROLE=builder`, set by the locked settings that `setup.sh --builder` has them

@@ -14,6 +14,9 @@ the files an agent writes for you, so you can see how they point at each other. 
 | [src/topup.ts](src/topup.ts) | The code that enforces the rule, with a `policy: POL-CREDIT-001` comment |
 | [tests/flows/topup.spec.ts](tests/flows/topup.spec.ts) | One test per scenario, named exactly like the scenario |
 | [tests/policies.test.ts](tests/policies.test.ts) | Unit tests that carry the rule's id in their names |
+| [work/support/buy-credits.md](work/support/buy-credits.md) | The help page customers read. It relies on the rule |
+| [work/marketing/bigger-topups.md](work/marketing/bigger-topups.md) | The mail that waits until the new maximum is live |
+| [work/projects/raise-topup-maximum.yaml](work/projects/raise-topup-maximum.yaml) | One project, five areas: who does what, and what waits for what |
 
 How the links are checked:
 
@@ -29,3 +32,15 @@ flowchart LR
 Try it: `cd examples/credit-topup && node ../../tools/kit/trace.mjs`, then rename a scenario in
 `openspec/specs/flows/topup/spec.md` and run it again. (From the repository root, the trace leaves this folder out:
 a folder with its own `openspec/` is a project of its own.)
+
+## One rule changes, and nobody has to remember the help page
+
+The rule says 1,000 credits, and so does the help page. Run `node ../../tools/kit/work.mjs board` to see the project and who is next.
+Then finish the change the way `/build` does: in `openspec/specs/policies/credit/spec.md`, write 5,000 instead of 1,000, and run
+`node ../../tools/kit/work.mjs check`:
+
+```text
+work/support/buy-credits.md: POL-CREDIT-001 changed since this text was checked (openspec/specs/policies/credit/spec.md). ...
+```
+
+The pull request that raises the maximum cannot merge until someone has read the help page against the new rule.
